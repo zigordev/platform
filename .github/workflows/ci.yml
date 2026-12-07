@@ -15,7 +15,7 @@ concurrency:
 jobs:
   pipeline:
     name: Pipeline
-    uses: zigordev/toolkit/.github/workflows/check.yml@4c43ab92a2a9ba2054a86194f3d0b8803b3b14c1 # v1.47.0
+    uses: zigordev/toolkit/.github/workflows/check.yml@4c70e58e670666fcfd05ceb49a8366690d338ac3 # v1.61.0
     permissions:
       contents: read
       security-events: write
@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Install
         run: pnpm install --frozen-lockfile
@@ -97,7 +97,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Sign in to AWS with the read-only role
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -139,7 +139,7 @@ jobs:
     name: Release
     needs: [check]
     if: github.event_name == 'push'
-    uses: zigordev/toolkit/.github/workflows/release.yml@4c43ab92a2a9ba2054a86194f3d0b8803b3b14c1 # v1.47.0
+    uses: zigordev/toolkit/.github/workflows/release.yml@4c70e58e670666fcfd05ceb49a8366690d338ac3 # v1.61.0
     permissions:
       contents: write
       id-token: write
@@ -161,7 +161,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Sign in to AWS with the apply role
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -194,7 +194,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Decide whether the dashboards and alerts go to Grafana Cloud
         id: decide
@@ -238,7 +238,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Install
         run: pnpm install --frozen-lockfile
@@ -266,7 +266,7 @@ jobs:
     name: Deploy the shared services
     needs: [check, infra-apply]
     if: always() && github.event_name == 'push' && needs.check.result == 'success' && (needs.infra-apply.result == 'success' || needs.infra-apply.result == 'skipped')
-    uses: zigordev/toolkit/.github/workflows/deploy.yml@4c43ab92a2a9ba2054a86194f3d0b8803b3b14c1 # v1.47.0
+    uses: zigordev/toolkit/.github/workflows/deploy.yml@4c70e58e670666fcfd05ceb49a8366690d338ac3 # v1.61.0
     permissions:
       contents: read
       id-token: write
