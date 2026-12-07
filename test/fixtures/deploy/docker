@@ -187,7 +187,44 @@ case "$1" in
       exit 1
     fi
     ;;
-  tag | stop) ;;
+  tag)
+    app="${3#ghcr.io/zigordev/}"
+    mkdir -p "$fake/images"
+    touch "$fake/images/${app%%:*}"
+    awk -F'|' -v tag="${app#*:}" '$1 != tag' "$fake/images/${app%%:*}" > "$fake/images/next"
+    printf '%s|%s\n' "${app#*:}" "${2#*@}" >> "$fake/images/next"
+    mv "$fake/images/next" "$fake/images/${app%%:*}"
+    ;;
+  image)
+    case "$2" in
+      ls)
+        for repo in "$@"; do :; done
+        if [ -f "$fake/images/${repo#ghcr.io/zigordev/}" ]; then
+          cat "$fake/images/${repo#ghcr.io/zigordev/}"
+        fi
+        ;;
+      rm)
+        if [ -f "$fake/fail/image-rm" ]; then
+          echo "Error response from daemon: conflict: unable to delete $3 (must be forced)" >&2
+          exit 1
+        fi
+        app="${3#ghcr.io/zigordev/}"
+        case "$app" in
+          *@*) awk -F'|' -v digest="${app#*@}" '$2 != digest' "$fake/images/${app%%@*}" > "$fake/images/next" ;;
+          *) awk -F'|' -v tag="${app#*:}" '$1 != tag' "$fake/images/${app%%:*}" > "$fake/images/next" ;;
+        esac
+        mv "$fake/images/next" "$fake/images/${app%%[:@]*}"
+        if [ -f "$fake/free-kb-after-rm" ]; then
+          cp "$fake/free-kb-after-rm" "$fake/free-kb"
+        fi
+        ;;
+      *)
+        echo "unexpected docker image command $2" >&2
+        exit 64
+        ;;
+    esac
+    ;;
+  stop) ;;
   rm)
     shift
     for id in "$@"; do

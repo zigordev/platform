@@ -13,6 +13,8 @@ lock_timeout="${PLATFORM_DEPLOY_LOCK_TIMEOUT:-840}"
 region="${PLATFORM_AWS_REGION:-eu-west-1}"
 setup_marker="${PLATFORM_SETUP_MARKER:-/var/lib/platform/setup-done}"
 setup_wait="${PLATFORM_DEPLOY_SETUP_WAIT:-600}"
+image_store="${PLATFORM_IMAGE_STORE:-/var/lib/containerd}"
+room_floor="${PLATFORM_DEPLOY_ROOM_FLOOR_MB:-3072}"
 shared_target="platform"
 
 export HOME="${HOME:-/root}"
@@ -363,6 +365,41 @@ pin_images() {
   done
 }
 
+free_mb() {
+  df -Pk "$image_store" 2> /dev/null | awk 'NR == 2 { printf "%d\n", $4 / 1024 }'
+}
+
+has_room() {
+  local free
+  free="$(free_mb)"
+  ! valid '^[0-9]+$' "$free" || [ "$free" -ge "$room_floor" ]
+}
+
+remove_old_images() {
+  local keep="$1" commits="$2" app tag digest name removed=0 failed=0
+  for app in $(printf '%s\n' $keep | sed 's|^ghcr\.io/zigordev/||; s|@.*||' | sort -u); do
+    docker image ls --digests --no-trunc --format '{{.Tag}}|{{.Digest}}' "ghcr.io/zigordev/$app" \
+      > "$work/images" 2> /dev/null || continue
+    while IFS='|' read -r tag digest; do
+      if listed "$commits" "$tag" || listed "$keep" "ghcr.io/zigordev/$app@$digest"; then
+        continue
+      fi
+      name="ghcr.io/zigordev/$app:$tag"
+      if [ "$tag" = "<none>" ]; then
+        name="ghcr.io/zigordev/$app@$digest"
+      fi
+      if docker image rm "$name" > /dev/null 2>&1; then
+        removed=$((removed + 1))
+      else
+        failed=$((failed + 1))
+      fi
+    done < "$work/images"
+  done
+  if [ "$removed" -gt 0 ] || [ "$failed" -gt 0 ]; then
+    say "Old images of $target: $removed removed, $failed would not go. Those of $(echo $commits | sed 's/ / and /') stay, and $image_store has $(free_mb) MB free"
+  fi
+}
+
 remove_stopped() {
   local ids
   ids="$(docker ps --all --quiet --filter "label=com.docker.compose.project=$1" \
@@ -477,6 +514,11 @@ deploy() {
   prepare_release "$target" "$dir" "$commit" || refuse bad-input
   inspect_release "$target" "$rel" "$commit" "$images" || refuse "$(reason_of)"
   new_release="$rel"
+  if [ "$commit" != "$current_commit" ] && ! has_room; then
+    remove_old_images "$current_images $(field "$current" .previous.images)" \
+      "$current_commit $(field "$current" .previous.commit)"
+    has_room || refuse no-room "$image_store has $(free_mb) MB free, under the floor of $room_floor MB, so $commit was not downloaded"
+  fi
   : > "$work/touched"
   set +e
   apply_release deploy "$target" "$new_release" "$commit" "$images" ""
@@ -497,6 +539,7 @@ deploy() {
       exit 1
     fi
     prune_releases "$target" "$commit" "$previous_commit"
+    remove_old_images "$images $previous_images" "$commit $previous_commit"
     report "result=deployed target=$target commit=$commit previous=${current_commit:-none}"
     exit 0
   fi
