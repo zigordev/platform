@@ -147,11 +147,36 @@ function acts(): string[] {
           'compose:$1@$2 '
         )
     )
-    .filter((call) => !/^(compose:\S+ (ps|config)( |$)|docker ps )/.test(call));
+    .filter((call) => !/^(compose:\S+ (ps|config)( |$)|docker ps |docker image ls )/.test(call));
 }
 
 function forget(): void {
   rmSync(join(work, 'fake', 'calls'), { force: true });
+}
+
+function imagesOf(api: string, web: string): string {
+  return `ghcr.io/zigordev/playground-api@${digest(api)} ghcr.io/zigordev/playground-web@${digest(web)}`;
+}
+
+function stored(app: string): string[] {
+  const file = join(work, 'fake', 'images', app);
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+}
+
+function leave(app: string, line: string): void {
+  mkdirSync(join(work, 'fake', 'images'), { recursive: true });
+  writeFileSync(join(work, 'fake', 'images', app), `${[...stored(app), line].join('\n')}\n`);
+}
+
+function room(freeKb: number, afterRemovalKb?: number): void {
+  writeFileSync(join(work, 'fake', 'free-kb'), `${freeKb}\n`);
+  if (afterRemovalKb !== undefined) {
+    writeFileSync(join(work, 'fake', 'free-kb-after-rm'), `${afterRemovalKb}\n`);
+  }
+}
+
+function removals(): string[] {
+  return acts().filter((call) => call.startsWith('docker image rm '));
 }
 
 function run(...args: string[]) {
@@ -167,6 +192,7 @@ function environment(extra: Record<string, string>): NodeJS.ProcessEnv {
     PLATFORM_DEPLOY_LOCKS: join(work, 'locks'),
     PLATFORM_GIT_BASE: `file://${join(work, 'remote')}`,
     PLATFORM_DOCKER_SOCKET: join(work, 'docker.sock'),
+    PLATFORM_IMAGE_STORE: join(work, 'image-store'),
     FAKE_DIR: join(work, 'fake'),
     FAKE_AWS: join(work, 'aws'),
     FAKE_SECRET_NAME: 'PLAYGROUND_API_KEYS',
@@ -314,6 +340,120 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
       `platform-deploy: result=deployed target=playground commit=${second} previous=${second}`
     );
     expect(record()).toMatchObject({ commit: second, previous: { commit: first } });
+  });
+
+  it("removes the product's images that neither the new version nor the one before uses, after the deploy", () => {
+    const first = release();
+    deploy(first, imagesOf('1', '4'));
+    const second = release();
+    deploy(second, imagesOf('2', '5'));
+    expect(removals()).toEqual([]);
+    const third = release();
+    forget();
+    const result = deploy(third, imagesOf('3', '6'));
+    expect(result.code).toBe(0);
+    expect(result.last).toBe(
+      `platform-deploy: result=deployed target=playground commit=${third} previous=${second}`
+    );
+    expect(removals()).toEqual([
+      `docker image rm ghcr.io/zigordev/playground-api:${first}`,
+      `docker image rm ghcr.io/zigordev/playground-web:${first}`,
+    ]);
+    expect(stored('playground-api')).toEqual([
+      `${second}|${digest('2')}`,
+      `${third}|${digest('3')}`,
+    ]);
+    expect(stored('playground-web')).toEqual([
+      `${second}|${digest('5')}`,
+      `${third}|${digest('6')}`,
+    ]);
+    expect(result.lines).toContain(
+      `Old images of playground: 2 removed, 0 would not go. Those of ${third} and ${second} stay, and ${join(work, 'image-store')} has 10240 MB free`
+    );
+  });
+
+  it('removes an untagged image that no kept version uses, and keeps every name of a kept image', () => {
+    const first = release();
+    deploy(first, imagesOf('1', '4'));
+    leave('playground-api', `<none>|${digest('9')}`);
+    leave('playground-api', `<none>|${digest('1')}`);
+    leave('playground-web', `extra|${digest('4')}`);
+    const second = release();
+    forget();
+    deploy(second, imagesOf('2', '5'));
+    expect(removals()).toEqual([`docker image rm ghcr.io/zigordev/playground-api@${digest('9')}`]);
+    expect(stored('playground-web')).toContain(`extra|${digest('4')}`);
+  });
+
+  it('stays deployed when an old image will not go, and leaves it to the nightly cleanup', () => {
+    const first = release();
+    deploy(first, imagesOf('1', '4'));
+    const second = release();
+    deploy(second, imagesOf('2', '5'));
+    fail('image-rm');
+    const third = release();
+    const result = deploy(third, imagesOf('3', '6'));
+    expect(result.code).toBe(0);
+    expect(result.last).toBe(
+      `platform-deploy: result=deployed target=playground commit=${third} previous=${second}`
+    );
+    expect(result.lines).toContain(
+      `Old images of playground: 0 removed, 2 would not go. Those of ${third} and ${second} stay, and ${join(work, 'image-store')} has 10240 MB free`
+    );
+    expect(record()).toMatchObject({ commit: third, previous: { commit: second } });
+  });
+
+  it('refuses a new version when the image store is below its free-space floor, and changes nothing', () => {
+    const first = release();
+    deploy(first);
+    room(1024 * 1024);
+    const second = release();
+    forget();
+    const result = deploy(second);
+    expect(result.code).toBe(2);
+    expect(result.last).toBe(
+      `platform-deploy: result=refused reason=no-room target=playground commit=${second}`
+    );
+    expect(result.lines).toContain(
+      `${join(work, 'image-store')} has 1024 MB free, under the floor of 3072 MB, so ${second} was not downloaded`
+    );
+    expect(acts()).toEqual([]);
+    expect(record()).toMatchObject({ commit: first });
+  });
+
+  it('removes old images first when the image store is below its floor, and goes on once there is room', () => {
+    const first = release();
+    deploy(first, imagesOf('1', '4'));
+    leave('playground-api', `<none>|${digest('9')}`);
+    room(1024 * 1024, 8 * 1024 * 1024);
+    const second = release();
+    forget();
+    const result = deploy(second, imagesOf('2', '5'));
+    expect(result.code).toBe(0);
+    expect(result.last).toBe(
+      `platform-deploy: result=deployed target=playground commit=${second} previous=${first}`
+    );
+    expect(acts()[0]).toBe(`docker image rm ghcr.io/zigordev/playground-api@${digest('9')}`);
+  });
+
+  it('checks the floor only before a new version, so the running commit, a rollback and a rebuilt host come back', () => {
+    const first = release();
+    deploy(first);
+    const second = release();
+    deploy(second);
+    room(1024);
+    expect(deploy(second).last).toBe(
+      `platform-deploy: result=deployed target=playground commit=${second} previous=${second}`
+    );
+    expect(rollback(second).last).toBe(
+      `platform-deploy: result=rolled-back target=playground commit=${first} from=${second}`
+    );
+    rmSync(join(work, 'fake', 'running'), { recursive: true, force: true });
+    const boot = run('--redeploy-recorded');
+    expect(boot.code).toBe(0);
+    expect(results(boot.lines)).toEqual([
+      `platform-deploy: result=redeployed target=playground commit=${first}`,
+    ]);
   });
 
   it('refuses a commit that is not on main, before anything changes', () => {

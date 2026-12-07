@@ -41,3 +41,4 @@ To add one, use the `write-decision-record` skill, or copy [its template](../../
 | [0029](0029-ses-sends-as-the-domain-with-easy-dkim-and-dmarc-passes-on-dkim-alone.md)            | SES sends as the domain with Easy DKIM, and DMARC passes on DKIM alone             | 2026-11-25 | accepted |
 | [0030](0030-the-code-makes-the-notifications-services-mail-password.md)                          | The code makes the notifications service's mail password                           | 2026-11-25 | accepted |
 | [0031](0031-a-rebuilt-host-keeps-its-images-and-brings-products-back-side-by-side.md)            | A rebuilt host keeps its images and brings products back side by side              | 2026-11-26 | accepted |
+| [0032](0032-each-deploy-removes-its-old-images-and-refuses-below-a-floor.md)                     | Each deploy removes its old images, and refuses below a floor                      | 2026-12-07 | accepted |
