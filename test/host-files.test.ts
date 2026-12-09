@@ -126,13 +126,147 @@ describe('the files of the host', () => {
     expect(unit).toContain('ExecStart=/usr/local/sbin/platform-deploy --redeploy-recorded');
     expect(unit).toContain('Requires=docker.service');
     expect(unit).toContain('After=network-online.target docker.service');
-    expect(setup).toContain('systemctl enable --now platform-redeploy.service');
+    expect(setup.trimEnd().endsWith('\nbring_back_deploys')).toBe(true);
   });
 
   it('marks the end of the setup before it brings deploys back, so a deploy that arrives early waits for it', () => {
     const marker = setup.indexOf('> /var/lib/platform/setup-done');
     expect(marker).toBeGreaterThan(setup.indexOf('docker-compose-plugin git jq'));
-    expect(marker).toBeLessThan(setup.indexOf('systemctl enable --now platform-redeploy.service'));
+    expect(marker).toBeLessThan(setup.lastIndexOf('\nbring_back_deploys'));
+  });
+
+  it('looks for the same file as the restart that ends a first boot', () => {
+    const userData = readFileSync(new URL('../infra/host/user_data.tf', import.meta.url), 'utf8');
+    expect(userData).toMatch(/mode\s*=\s*"reboot"/);
+    expect(userData).toMatch(/condition\s*=\s*"test -f \/var\/run\/reboot-required"/);
+    expect(setup).toContain('PLATFORM_REBOOT_REQUIRED_FILE:-/var/run/reboot-required}');
+  });
+});
+
+describe('the bring-back at the end of the setup', () => {
+  const helper = setup.match(/^bring_back_deploys\(\) \{\n[\s\S]*?^\}\n/m)?.[0] ?? '';
+  let work: string;
+
+  function standIn(name: string, body: string[]) {
+    const path = join(work, 'bin', name);
+    writeFileSync(
+      path,
+      [
+        '#!/usr/bin/env bash',
+        'set -euo pipefail',
+        `echo "$*" >> "$WORK/${name}.log"`,
+        ...body,
+        '',
+      ].join('\n')
+    );
+    chmodSync(path, 0o755);
+  }
+
+  beforeEach(() => {
+    work = mkdtempSync(join(tmpdir(), 'host-bring-back-'));
+    mkdirSync(join(work, 'bin'));
+    standIn('systemctl', []);
+    standIn('sleep', []);
+    standIn('pgrep', [
+      'left="$(cat "$WORK/deploys")"',
+      'if [ "$left" -gt 0 ]; then',
+      '  echo $((left - 1)) > "$WORK/deploys"',
+      '  exit 0',
+      'fi',
+      'exit 1',
+    ]);
+  });
+
+  afterEach(() => {
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  function bringBack(options: { restart: boolean; deploys?: number; wait?: number }) {
+    if (options.restart) {
+      writeFileSync(join(work, 'reboot-required'), '*** System restart required ***\n');
+    }
+    writeFileSync(join(work, 'deploys'), `${options.deploys ?? 0}\n`);
+    const result = spawnSync('bash', ['-c', `set -euo pipefail\n${helper}bring_back_deploys\n`], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${join(work, 'bin')}:${process.env.PATH ?? ''}`,
+        WORK: work,
+        PLATFORM_REBOOT_REQUIRED_FILE: join(work, 'reboot-required'),
+        ...(options.wait === undefined ? {} : { PLATFORM_SETUP_DEPLOY_WAIT: String(options.wait) }),
+      },
+    });
+    const log = (name: string) =>
+      existsSync(join(work, `${name}.log`)) ? readFileSync(join(work, `${name}.log`), 'utf8') : '';
+    return {
+      code: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      systemctl: log('systemctl'),
+      pgrep: log('pgrep'),
+      sleep: log('sleep'),
+    };
+  }
+
+  it('is one helper that the setup defines once', () => {
+    expect(helper).toContain('systemctl enable platform-redeploy.service');
+    expect(setup.match(/^bring_back_deploys\(\) \{$/gm)).toHaveLength(1);
+  });
+
+  it('brings the deploys back at once when no update of the first boot needs a restart', () => {
+    const result = bringBack({ restart: false });
+    expect(result.code).toBe(0);
+    expect(result.systemctl).toBe(
+      'enable platform-redeploy.service\nstart platform-redeploy.service\n'
+    );
+    expect(result.pgrep).toBe('');
+    expect(result.stdout).toBe('');
+  });
+
+  it('leaves the deploys to the boot after the restart when an update needs one', () => {
+    const result = bringBack({ restart: true });
+    expect(result.code).toBe(0);
+    expect(result.systemctl).toBe('enable platform-redeploy.service\n');
+    expect(result.pgrep).toBe('-f /usr/local/sbin/platform-deploy\n');
+    expect(result.sleep).toBe('');
+    expect(result.stdout).toBe(
+      'An update of this first boot needs a restart, so the deploys come back after it\n'
+    );
+  });
+
+  it('lets a deploy in progress end before the restart, so the pipeline that sent it does not lose it', () => {
+    const result = bringBack({ restart: true, deploys: 2 });
+    expect(result.code).toBe(0);
+    expect(result.systemctl).toBe('enable platform-redeploy.service\n');
+    expect(result.pgrep.split('\n').filter(Boolean)).toHaveLength(3);
+    expect(result.sleep).toBe('5\n5\n');
+    expect(result.stdout).toBe(
+      [
+        'An update of this first boot needs a restart, so the deploys come back after it',
+        'Waiting for the deploys in progress to end before the restart',
+        '',
+      ].join('\n')
+    );
+    expect(result.stderr).toBe('');
+  });
+
+  it('restarts anyway when a deploy outlasts the wait, and says so', () => {
+    const result = bringBack({ restart: true, deploys: 100, wait: 10 });
+    expect(result.code).toBe(0);
+    expect(result.systemctl).toBe('enable platform-redeploy.service\n');
+    expect(result.sleep).toBe('5\n5\n');
+    expect(result.stderr).toBe(
+      'A deploy still runs after 10 seconds, so the host restarts anyway\n'
+    );
+  });
+
+  it('waits 20 minutes at most, more than the 15 minutes a deploy command may run', () => {
+    expect(helper).toContain('PLATFORM_SETUP_DEPLOY_WAIT:-1200}');
+    const documents = readFileSync(
+      new URL('../infra/deploy/documents.tf', import.meta.url),
+      'utf8'
+    );
+    expect(documents).toMatch(/timeoutSeconds\s*=\s*"900"/);
   });
 });
 
