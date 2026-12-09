@@ -57,6 +57,7 @@ services:
       TRAEFIK_PROVIDERS_DOCKER_NETWORK: zigordev
       TRAEFIK_METRICS_OTLP: "true"
       TRAEFIK_METRICS_OTLP_HTTP_ENDPOINT: http://alloy:4318/v1/metrics
+      TRAEFIK_METRICS_OTLP_PUSHINTERVAL: 60s
     healthcheck:
       test: [CMD, traefik, healthcheck]
       interval: 5s
