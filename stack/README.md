@@ -200,6 +200,8 @@ On the laptop the job also needs `KAFKA_PASSWORD_NOTES_API`, a throwaway passwor
 
 On the laptop the job reads a second list after `KAFKA_SETUP`: `KAFKA_SETUP_LAPTOP`, in `compose.local.yaml`, for users that only a laptop needs. Production never sets it. It holds one user today, `template-api`, the product template's API, which sends its emails through the notifications service and never deploys. Its topics are in `KAFKA_SETUP`, so in production nobody can write to them. Its throwaway password is `local-only-template-api`.
 
+The job starts Java once to check the broker, then once for each line. So it gets a whole processor, and Java settings made for short runs in `KAFKA_JVM_PERFORMANCE_OPTS`: only the quick compiler, and the simplest garbage collector. Until 2026-12-09 it had half a processor and Kafka's own settings, and each line took about 9 seconds on the host, so about 3 minutes in every deploy. Each app that sends email adds 10 lines. [Record 0037](../docs/adr/0037-kafka-setup-gets-a-whole-processor-and-java-settings-for-short-runs.md) says why.
+
 The broker formats its own storage before the image starts it, and makes the users `admin` and `setup` there, because image 4.4.0 ignores the setting that would do that. [Record 0027](../docs/adr/0027-the-broker-formats-its-own-storage-and-one-list-holds-its-topics-users-and-rules.md) says why.
 
 ### notifications on the laptop

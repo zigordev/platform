@@ -446,9 +446,10 @@ services:
     stop_grace_period: 10s
     restart: "no"
     mem_limit: 512m
-    cpus: 0.5
+    cpus: 1
     environment:
       KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
+      KAFKA_JVM_PERFORMANCE_OPTS: -XX:TieredStopAtLevel=1 -XX:+UseSerialGC
       KAFKA_SETUP: |
         user notifications-api
         allow notifications-api Read topic notifications.requests. prefixed

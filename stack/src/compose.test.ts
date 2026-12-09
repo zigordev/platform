@@ -547,6 +547,17 @@ describe("the job that sets up Kafka's topics, users and rules", () => {
     expect(job?.ports).toBeUndefined();
   });
 
+  it('gets a whole processor and Java settings for short runs, on the laptop and the host, because it starts Java once a line', () => {
+    for (const files of [everywhere, withSetup, production]) {
+      const setup = files.services['kafka-setup'];
+      expect(setup?.cpus).toBe(1);
+      expect(setup?.environment?.KAFKA_JVM_PERFORMANCE_OPTS).toBe(
+        '-XX:TieredStopAtLevel=1 -XX:+UseSerialGC'
+      );
+    }
+    expect(everywhere.services.kafka?.environment?.KAFKA_JVM_PERFORMANCE_OPTS).toBeUndefined();
+  });
+
   it('signs in as the user setup, and gives each user the password named after it', () => {
     expect(script).toContain('username=\\"setup\\" password=\\"$${KAFKA_SETUP_PASSWORD}\\"');
     expect(script).toContain('KAFKA_PASSWORD_');
