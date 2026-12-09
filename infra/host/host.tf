@@ -29,7 +29,7 @@ resource "aws_instance" "host" {
   user_data_replace_on_change = true
 
   credit_specification {
-    cpu_credits = "standard"
+    cpu_credits = "unlimited"
   }
 
   metadata_options {

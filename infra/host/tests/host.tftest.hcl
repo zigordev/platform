@@ -18,7 +18,7 @@ mock_provider "aws" {
   }
 }
 
-run "the_host_is_a_t4g_medium_whose_cpu_credits_are_capped" {
+run "the_host_is_a_t4g_medium_whose_cpu_credits_are_unlimited" {
   command = plan
 
   assert {
@@ -27,8 +27,8 @@ run "the_host_is_a_t4g_medium_whose_cpu_credits_are_capped" {
   }
 
   assert {
-    condition     = aws_instance.host.credit_specification[0].cpu_credits == "standard"
-    error_message = "The CPU credits are capped, so a runaway process slows down instead of running up a bill."
+    condition     = aws_instance.host.credit_specification[0].cpu_credits == "unlimited"
+    error_message = "The CPU credits are unlimited, so a new host's first boot is not held to 20% of each processor, as record 0035 says."
   }
 
   assert {
