@@ -7,6 +7,19 @@ apt_get() {
   apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confold "$@"
 }
 
+install_pinned() {
+  local url="$1" sha256="$2" target="$3" mode="$4"
+  mkdir -p "$(dirname "$target")"
+  curl --fail --silent --show-error --location --retry 5 "$url" --output "$target.download"
+  if [ "$(sha256sum "$target.download" | cut -d ' ' -f 1)" != "$sha256" ]; then
+    rm -f "$target.download"
+    echo "$target does not match its pinned hash, so it is not installed" >&2
+    exit 1
+  fi
+  install -m "$mode" "$target.download" "$target"
+  rm -f "$target.download"
+}
+
 if ! snap list amazon-ssm-agent > /dev/null 2>&1; then
   snap install amazon-ssm-agent --classic
 fi
@@ -20,6 +33,9 @@ if ! snap list aws-cli > /dev/null 2>&1; then
 fi
 
 systemctl daemon-reload
+docker_gpg_url="https://download.docker.com/linux/ubuntu/gpg"
+docker_gpg_sha256="1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570"
+install_pinned "$docker_gpg_url" "$docker_gpg_sha256" /etc/apt/keyrings/docker.asc 0644
 apt_get update
 apt_get --yes dist-upgrade
 apt_get --yes install --no-install-recommends docker-ce docker-ce-cli containerd.io docker-compose-plugin git jq
@@ -27,15 +43,7 @@ apt_get --yes install --no-install-recommends docker-ce docker-ce-cli containerd
 rollout_url="https://raw.githubusercontent.com/wowu/docker-rollout/a72a9632c38187abd6d8799e4a9d5054a67fe615/docker-rollout"
 rollout_sha256="cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b"
 plugins="/usr/local/lib/docker/cli-plugins"
-mkdir -p "$plugins"
-curl --fail --silent --show-error --location --retry 5 "$rollout_url" --output "$plugins/docker-rollout.download"
-if [ "$(sha256sum "$plugins/docker-rollout.download" | cut -d ' ' -f 1)" != "$rollout_sha256" ]; then
-  rm -f "$plugins/docker-rollout.download"
-  echo "docker-rollout does not match its pinned hash, so it is not installed" >&2
-  exit 1
-fi
-install -m 0755 "$plugins/docker-rollout.download" "$plugins/docker-rollout"
-rm -f "$plugins/docker-rollout.download"
+install_pinned "$rollout_url" "$rollout_sha256" "$plugins/docker-rollout" 0755
 
 systemctl enable --now docker.service
 systemctl enable --now platform-docker-cleanup.timer platform-container-memory.timer platform-backup.timer platform-restore-test.timer
