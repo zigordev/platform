@@ -244,6 +244,10 @@ describe('the ingress', () => {
     );
   });
 
+  it('sends its numbers once a minute, the one data point a minute per series that Grafana Cloud includes', () => {
+    expect(everywhere.services.traefik?.environment?.TRAEFIK_METRICS_OTLP_PUSHINTERVAL).toBe('60s');
+  });
+
   it('shows its own pages on the laptop only', () => {
     expect(traefik?.environment?.TRAEFIK_API).toBe('true');
     expect(everywhere.services.traefik?.environment?.TRAEFIK_API).toBeUndefined();

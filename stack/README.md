@@ -137,13 +137,14 @@ The proxy refuses everything it was not told to allow. It answers only the ingre
 
 ### The ingress
 
-Traefik takes all its settings from variables, so its own health check reads the same settings. Three choices are worth knowing:
+Traefik takes all its settings from variables, so its own health check reads the same settings. Four choices are worth knowing:
 
-| Choice                                                   | Why                                                                                                                       |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| A header whose name only imitates another one is dropped | `X_Forwarded_For` is not `X-Forwarded-For`, but some servers read both as the same. Dropping it means nobody can fake one |
-| No access log                                            | Traefik reports its request numbers as metrics. A line per request would carry addresses and paths into the logs          |
-| It calls nobody                                          | The check for a new version and the usage report are off                                                                  |
+| Choice                                                   | Why                                                                                                                                                                                                                               |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A header whose name only imitates another one is dropped | `X_Forwarded_For` is not `X-Forwarded-For`, but some servers read both as the same. Dropping it means nobody can fake one                                                                                                         |
+| No access log                                            | Traefik reports its request numbers as metrics. A line per request would carry addresses and paths into the logs                                                                                                                  |
+| It calls nobody                                          | The check for a new version and the usage report are off                                                                                                                                                                          |
+| It sends its metrics once a minute                       | Grafana Cloud bills on the data points a minute as well as on the series. Traefik's default of every 10 seconds made 81% of them, as [record 0033](../docs/adr/0033-every-source-sends-its-metrics-at-most-once-a-minute.md) says |
 
 Traefik warns once at each start that it "can reject some encoded characters in the request path". That is a notice about a setting we leave as it is.
 
