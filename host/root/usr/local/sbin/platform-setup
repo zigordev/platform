@@ -20,6 +20,28 @@ install_pinned() {
   rm -f "$target.download"
 }
 
+bring_back_deploys() {
+  local reboot_required="${PLATFORM_REBOOT_REQUIRED_FILE:-/var/run/reboot-required}"
+  local deploy_wait="${PLATFORM_SETUP_DEPLOY_WAIT:-1200}" waited=0
+  systemctl enable platform-redeploy.service
+  if [ ! -f "$reboot_required" ]; then
+    systemctl start platform-redeploy.service
+    return 0
+  fi
+  echo "An update of this first boot needs a restart, so the deploys come back after it"
+  while pgrep -f /usr/local/sbin/platform-deploy > /dev/null; do
+    if [ "$waited" -ge "$deploy_wait" ]; then
+      echo "A deploy still runs after $deploy_wait seconds, so the host restarts anyway" >&2
+      return 0
+    fi
+    if [ "$waited" -eq 0 ]; then
+      echo "Waiting for the deploys in progress to end before the restart"
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+}
+
 if ! snap list amazon-ssm-agent > /dev/null 2>&1; then
   snap install amazon-ssm-agent --classic
 fi
@@ -49,4 +71,4 @@ systemctl enable --now docker.service
 systemctl enable --now platform-docker-cleanup.timer platform-container-memory.timer platform-backup.timer platform-restore-test.timer
 mkdir -p /var/lib/platform
 date -u +%Y-%m-%dT%H:%M:%SZ > /var/lib/platform/setup-done
-systemctl enable --now platform-redeploy.service
+bring_back_deploys
