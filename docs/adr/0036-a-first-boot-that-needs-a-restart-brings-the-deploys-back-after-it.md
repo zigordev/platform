@@ -25,6 +25,7 @@ On 2026-12-09 the owner chose to restart before the bring-back, in their words: 
 - On a rebuild that needs a restart, the products come back once. On 2026-12-09 the restart would have started at about 11:24, when the pipeline's deploy ended, and not after a bring-back that it then undid.
 - The pipeline's deploy of a rebuild is no longer cut by the restart. Before, the restart waited for the bring-back but not for that deploy, which could still be running.
 - A deploy that Systems Manager hands to the host in the seconds between the end of the setup and the restart still dies with the restart, and its pipeline fails.
+- The deploy of the shared services ends with the host's answer. A product's deploy then asks the product's address from outside for 120 seconds, so one that ends just before the restart may meet the restart and roll back. It could before too, because the bring-back waited for that deploy's lock, and the restart followed the bring-back.
 - The wait of 20 minutes is longer than the 15 minutes a deploy command may run, `timeoutSeconds` in `infra/deploy/documents.tf`. A deploy that outlasts it dies with the restart, and `/var/log/cloud-init-output.log` says so.
 
 ## Alternatives considered
