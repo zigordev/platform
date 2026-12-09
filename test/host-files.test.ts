@@ -1,8 +1,20 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('../host/root', import.meta.url));
 const scripts = join(root, 'usr/local/sbin');
@@ -60,6 +72,18 @@ describe('the files of the host', () => {
     expect(setup).toContain('docker-ce docker-ce-cli containerd.io docker-compose-plugin');
   });
 
+  it("downloads Docker's signing key at the first boot, checked against its pinned hash, before apt reads Docker's repository", () => {
+    expect(setup).toContain('docker_gpg_url="https://download.docker.com/linux/ubuntu/gpg"');
+    expect(setup).toMatch(/docker_gpg_sha256="[0-9a-f]{64}"/);
+    expect(setup).toContain(
+      'install_pinned "$docker_gpg_url" "$docker_gpg_sha256" /etc/apt/keyrings/docker.asc 0644'
+    );
+    expect(setup.indexOf('install_pinned "$docker_gpg_url"')).toBeLessThan(
+      setup.indexOf('apt_get update')
+    );
+    expect(existsSync(join(root, 'etc/apt/keyrings/docker.asc'))).toBe(false);
+  });
+
   it("installs the security updates and Docker's own updates by itself", () => {
     const updates = readFileSync(
       join(root, 'etc/apt/apt.conf.d/52platform-unattended-upgrades'),
@@ -92,7 +116,9 @@ describe('the files of the host', () => {
       /rollout_url="https:\/\/raw\.githubusercontent\.com\/wowu\/docker-rollout\/[0-9a-f]{40}\/docker-rollout"/
     );
     expect(setup).toMatch(/rollout_sha256="[0-9a-f]{64}"/);
-    expect(setup).toContain('"$plugins/docker-rollout"');
+    expect(setup).toContain(
+      'install_pinned "$rollout_url" "$rollout_sha256" "$plugins/docker-rollout" 0755'
+    );
   });
 
   it('brings back the recorded deploys once Docker runs, and the setup switches that on', () => {
@@ -107,5 +133,80 @@ describe('the files of the host', () => {
     const marker = setup.indexOf('> /var/lib/platform/setup-done');
     expect(marker).toBeGreaterThan(setup.indexOf('docker-compose-plugin git jq'));
     expect(marker).toBeLessThan(setup.indexOf('systemctl enable --now platform-redeploy.service'));
+  });
+});
+
+describe('the pinned download of the setup', () => {
+  const helper = setup.match(/^install_pinned\(\) \{\n[\s\S]*?^\}\n/m)?.[0] ?? '';
+  const body = 'a file as its publisher serves it\n';
+  let work: string;
+
+  beforeEach(() => {
+    work = mkdtempSync(join(tmpdir(), 'host-setup-'));
+    mkdirSync(join(work, 'bin'));
+    writeFileSync(
+      join(work, 'bin', 'curl'),
+      [
+        '#!/usr/bin/env bash',
+        'set -euo pipefail',
+        'while [ "$#" -gt 0 ]; do',
+        '  if [ "$1" = "--output" ]; then',
+        '    printf %s "$FAKE_BODY" > "$2"',
+        '    exit 0',
+        '  fi',
+        '  shift',
+        'done',
+        'exit 22',
+        '',
+      ].join('\n')
+    );
+    chmodSync(join(work, 'bin', 'curl'), 0o755);
+  });
+
+  afterEach(() => {
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  function download(sha256: string) {
+    const target = join(work, 'keyrings', 'docker.asc');
+    const result = spawnSync(
+      'bash',
+      [
+        '-c',
+        `set -euo pipefail\n${helper}install_pinned https://example.test/gpg ${sha256} "$TARGET" 0644\n`,
+      ],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${join(work, 'bin')}:${process.env.PATH ?? ''}`,
+          FAKE_BODY: body,
+          TARGET: target,
+        },
+      }
+    );
+    return { code: result.status, stderr: result.stderr, target };
+  }
+
+  it('is one helper that the setup defines once', () => {
+    expect(helper).toContain('install -m "$mode" "$target.download" "$target"');
+    expect(setup.match(/^install_pinned\(\) \{$/gm)).toHaveLength(1);
+  });
+
+  it('installs a download whose hash matches, with its mode, in a folder it makes, and leaves no partial file', () => {
+    const { code, stderr, target } = download(createHash('sha256').update(body).digest('hex'));
+    expect(stderr).toBe('');
+    expect(code).toBe(0);
+    expect(readFileSync(target, 'utf8')).toBe(body);
+    expect(statSync(target).mode & 0o777).toBe(0o644);
+    expect(existsSync(`${target}.download`)).toBe(false);
+  });
+
+  it('refuses a download whose hash differs, says why, and installs nothing', () => {
+    const { code, stderr, target } = download('0'.repeat(64));
+    expect(code).toBe(1);
+    expect(stderr).toContain(`${target} does not match its pinned hash, so it is not installed`);
+    expect(existsSync(target)).toBe(false);
+    expect(existsSync(`${target}.download`)).toBe(false);
   });
 });
