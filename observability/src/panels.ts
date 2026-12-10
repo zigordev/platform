@@ -1,10 +1,11 @@
 import type * as cog from '@grafana/grafana-foundation-sdk/cog';
 import * as common from '@grafana/grafana-foundation-sdk/common';
-import type * as dashboard from '@grafana/grafana-foundation-sdk/dashboard';
+import * as dashboard from '@grafana/grafana-foundation-sdk/dashboard';
 import * as logs from '@grafana/grafana-foundation-sdk/logs';
 import * as loki from '@grafana/grafana-foundation-sdk/loki';
 import * as prometheus from '@grafana/grafana-foundation-sdk/prometheus';
 import * as stat from '@grafana/grafana-foundation-sdk/stat';
+import * as text from '@grafana/grafana-foundation-sdk/text';
 import * as timeseries from '@grafana/grafana-foundation-sdk/timeseries';
 import { lokiUid, prometheusUid, usageUid } from './resources.ts';
 
@@ -107,4 +108,63 @@ export function logLines(id: number, title: string, expr: string): Panel {
     .height(10)
     .span(24)
     .withTarget(new loki.DataqueryBuilder().expr(expr).maxLines(200).refId('A'));
+}
+
+export interface Goal {
+  readonly id: number;
+  readonly title: string;
+  readonly description: string;
+  readonly unit: string;
+  readonly decimals?: number;
+  readonly redFrom: number;
+  readonly query?: Query;
+  readonly noValue: string;
+}
+
+export function goal(spec: Goal): Panel {
+  const panel = new stat.PanelBuilder()
+    .id(spec.id)
+    .title(spec.title)
+    .description(spec.description)
+    .datasource(metrics)
+    .unit(spec.unit)
+    .noValue(spec.noValue)
+    .textMode(common.BigValueTextMode.ValueAndName)
+    .colorMode(
+      spec.query === undefined ? common.BigValueColorMode.None : common.BigValueColorMode.Background
+    )
+    .graphMode(common.BigValueGraphMode.None)
+    .text(new common.VizTextDisplayOptionsBuilder().titleSize(14))
+    .thresholds(
+      new dashboard.ThresholdsConfigBuilder().mode(dashboard.ThresholdsMode.Absolute).steps([
+        { value: null, color: 'transparent' },
+        { value: 0, color: 'green' },
+        { value: spec.redFrom, color: 'red' },
+      ])
+    )
+    .height(5)
+    .span(6);
+  if (spec.decimals !== undefined) {
+    panel.decimals(spec.decimals);
+  }
+  if (spec.query !== undefined) {
+    panel.withTarget(
+      new prometheus.DataqueryBuilder()
+        .expr(spec.query.expr)
+        .legendFormat(spec.query.legend)
+        .instant()
+        .refId('A')
+    );
+  }
+  return panel;
+}
+
+export function notes(id: number, title: string, markdown: string): Panel {
+  return new text.PanelBuilder()
+    .id(id)
+    .title(title)
+    .mode(text.TextMode.Markdown)
+    .content(markdown)
+    .height(20)
+    .span(24);
 }

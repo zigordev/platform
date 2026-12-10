@@ -7,7 +7,8 @@ export const folderUid = 'zigordev';
 export const prometheusUid = 'prometheus';
 export const lokiUid = 'loki';
 export const usageUid = 'grafanacloud-usage';
-export const runbooks = 'https://github.com/zigordev/platform/blob/main/docs/runbooks';
+export const docs = 'https://github.com/zigordev/platform/blob/main/docs';
+export const runbooks = `${docs}/runbooks`;
 
 function plain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
