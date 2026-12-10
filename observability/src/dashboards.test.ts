@@ -9,6 +9,7 @@ import {
   usageDashboard,
   usagePanels,
 } from './dashboards.ts';
+import { measurePanels, measuresDashboard } from './measures.ts';
 
 interface Target {
   readonly expr?: string;
@@ -44,11 +45,13 @@ function grouped(query: string): string[] {
 const app = appDashboard();
 const platform = platformDashboard();
 const usage = usageDashboard();
+const measures = measuresDashboard();
 
 describe.each([
   ['app', app, appPanels],
   ['platform', platform, platformPanels],
   ['usage', usage, usagePanels],
+  ['measures', measures, measurePanels],
 ] as const)('the %s dashboard', (uid, model, ids) => {
   it('has a fixed name in Grafana, so a link to it never breaks', () => {
     expect(model.uid).toBe(uid);
@@ -66,10 +69,7 @@ describe.each([
     expect(new Set(numbers).size).toBe(numbers.length);
   });
 
-  it('asks a question in every panel', () => {
-    for (const panel of panels(model)) {
-      expect(panel.targets?.length ?? 0, panel.title).toBeGreaterThan(0);
-    }
+  it('never asks an empty question', () => {
     for (const query of queries(model)) {
       expect(query).not.toBe('');
     }
@@ -99,6 +99,18 @@ describe.each([
       for (const label of grouped(query)) {
         expect(allowed, query).toContain(label);
       }
+    }
+  });
+});
+
+describe.each([
+  ['app', app],
+  ['platform', platform],
+  ['usage', usage],
+] as const)('the %s dashboard, which is made only of questions,', (_uid, model) => {
+  it('asks a question in every panel', () => {
+    for (const panel of panels(model)) {
+      expect(panel.targets?.length ?? 0, panel.title).toBeGreaterThan(0);
     }
   });
 });

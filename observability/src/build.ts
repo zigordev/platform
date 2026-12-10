@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { alerts, cloudAlerts } from './alerts.ts';
 import { appDashboard, platformDashboard, usageDashboard } from './dashboards.ts';
+import { measuresDashboard } from './measures.ts';
 import { alertManifest, dashboardManifest, folderManifest, type Manifest } from './resources.ts';
 
 export function manifests(): Record<string, Manifest> {
@@ -9,6 +10,7 @@ export function manifests(): Record<string, Manifest> {
     'folder.json': folderManifest(),
     'dashboard-app.json': dashboardManifest(appDashboard()),
     'dashboard-platform.json': dashboardManifest(platformDashboard()),
+    'dashboard-measures.json': dashboardManifest(measuresDashboard()),
   };
   for (const alert of alerts) {
     files[`alert-${alert.uid}.json`] = alertManifest(alert);

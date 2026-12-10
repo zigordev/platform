@@ -397,7 +397,11 @@ export function platformRows(): Row[] {
   ];
 }
 
-function build(uid: string, title: string, rows: readonly Row[]): dashboard.DashboardBuilder {
+export function build(
+  uid: string,
+  title: string,
+  rows: readonly Row[]
+): dashboard.DashboardBuilder {
   const builder = new dashboard.DashboardBuilder(title)
     .uid(uid)
     .tags([tag])

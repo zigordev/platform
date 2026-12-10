@@ -98,13 +98,14 @@ The check of the broker only opens a connection. Alloy's own Kafka exporter woul
 
 ### Dashboards and alert rules
 
-`zigordev-stack up` ends by pushing twelve files to the local Grafana, with gcx: one folder, two dashboards and nine alert rules. A second push changes nothing.
+`zigordev-stack up` ends by pushing eighteen files to the local Grafana, with gcx: one folder, three dashboards and fourteen alert rules. A second push changes nothing.
 
-| In Grafana                              | What it shows                                                                                                                                                                                     |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboards, folder `zigordev`, App      | One app, picked from a list: whether it reports, its version, its requests, the share that fail, its response times, its events, its errors, and its messages waiting and set aside               |
-| Dashboards, folder `zigordev`, Platform | The machine's processor, memory and disks, the requests at the ingress, who is reporting, how old each product's newest dump and last good restore test are, and whether the Kafka broker answers |
-| Alerting, nine rules                    | [The runbooks](../docs/runbooks/README.md) list them. On the laptop they show in Grafana and notify nobody                                                                                        |
+| In Grafana                              | What it shows                                                                                                                                                                                                                                       |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboards, folder `zigordev`, App      | One app, picked from a list: whether it reports, its version, its requests, the share that fail, its response times, its events, its errors, and its messages waiting and set aside                                                                 |
+| Dashboards, folder `zigordev`, Platform | The machine's processor, memory and disks, the requests at the ingress, who is reporting, how old each product's newest dump and last good restore test are, and whether the Kafka broker answers                                                   |
+| Dashboards, folder `zigordev`, Measures | The plan's ten targets for the platform, each as a number that is green while it holds. On the laptop the two live ones show no data, because only the host makes backups. [Measure the ten targets](../docs/measures.md) says how each is measured |
+| Alerting, fourteen rules                | [The runbooks](../docs/runbooks/README.md) list them. On the laptop they show in Grafana and notify nobody                                                                                                                                          |
 
 A new app needs no entry anywhere. It appears in the list of the App dashboard with its first request, and every rule covers it.
 

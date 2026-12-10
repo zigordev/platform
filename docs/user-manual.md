@@ -72,6 +72,8 @@ The Platform dashboard shows the machine, the ingress, who is reporting, the bac
 
 Each alert links [its runbook](runbooks/README.md), and opens the panel that shows the problem. On the laptop the rules run and notify nobody.
 
+The Measures dashboard shows the plan's ten targets for the platform, each as one number: green while it holds, and red when it does not. Two read the platform's numbers live, the age of the backups and of the restore test. The others show their last measurement under its date, or the step of the plan that will measure them. [Measure the ten targets](measures.md) says how each is measured, and how to take one again.
+
 A panel or an alert for what only one app knows is added here too, as one entry that covers every app, the way the notifications service's are.
 
 ## Starting and stopping the shared services
@@ -82,9 +84,11 @@ A product does not need this repo for that. It installs `@zigordev/stack` from n
 
 ## Finding out how something is meant to work
 
-| You want to know                     | Read                                                                                        |
-| ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| How the whole platform fits together | [The platform](https://github.com/zigordev/toolkit/blob/main/docs/handbook/the-platform.md) |
-| Which tool does which job            | [The tools](https://github.com/zigordev/toolkit/blob/main/docs/handbook/tools.md)           |
-| Why something was decided here       | [The decision records](adr/README.md)                                                       |
-| The rules a session works under      | `.claude/rules/core.md`, and the area rule for the files in hand                            |
+| You want to know                        | Read                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| How the whole platform fits together    | [The platform](https://github.com/zigordev/toolkit/blob/main/docs/handbook/the-platform.md) |
+| What runs where, and what it costs      | [What runs where](catalog.md)                                                               |
+| How each target of the plan is measured | [Measure the ten targets](measures.md)                                                      |
+| Which tool does which job               | [The tools](https://github.com/zigordev/toolkit/blob/main/docs/handbook/tools.md)           |
+| Why something was decided here          | [The decision records](adr/README.md)                                                       |
+| The rules a session works under         | `.claude/rules/core.md`, and the area rule for the files in hand                            |
