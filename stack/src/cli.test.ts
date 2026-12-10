@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { addresses, files, type Io, main, resources } from './cli.ts';
+import { addresses, files, type Io, main, resources, testKey } from './cli.ts';
 
 const folder = fileURLToPath(new URL('../', import.meta.url));
 const both = '--file compose.yaml --file compose.local.yaml';
@@ -11,35 +11,57 @@ const push = `docker compose ${both} run --rm gcx`;
 const mail = `docker compose ${both} --profile notifications up --detach --wait --wait-timeout 300 notifications-api`;
 const quiet = `docker compose ${both} --profile notifications stop notifications-api notifications-postgres`;
 
+const keyPath = `/home/someone/${testKey.join('/')}`;
+const keyText = '{\n  "type": "service_account",\n  "project_id": "zigordev-test"\n}\n';
+const noKey = `Push: notifications has no key, so every push fails as not_configured. The key of the test project goes in ~/${testKey.join('/')}.`;
+
 interface Trial {
   readonly io: Io;
   readonly ran: string[];
   readonly where: string[];
   readonly asked: string[];
+  readonly read: string[];
+  readonly given: (Readonly<Record<string, string>> | undefined)[];
   output(): string;
 }
 
-function trial(failing?: string, built = true): Trial {
+interface Laptop {
+  readonly key?: string;
+  readonly env?: Readonly<Record<string, string>>;
+}
+
+function trial(failing?: string, built = true, laptop: Laptop = {}): Trial {
   const ran: string[] = [];
   const where: string[] = [];
   const asked: string[] = [];
+  const read: string[] = [];
+  const given: (Readonly<Record<string, string>> | undefined)[] = [];
   let output = '';
   return {
     ran,
     where,
     asked,
+    read,
+    given,
     output: () => output,
     io: {
       folder: '/somewhere/stack',
-      interact: (command, args, cwd) => {
+      home: '/home/someone',
+      env: laptop.env ?? {},
+      interact: (command, args, cwd, env) => {
         const call = `${command} ${args.join(' ')}`;
         ran.push(call);
         where.push(cwd);
+        given.push(env);
         return failing !== undefined && call.includes(failing) ? 3 : 0;
       },
       has: (path) => {
         asked.push(path);
         return built;
+      },
+      read: (path) => {
+        read.push(path);
+        return path === keyPath ? laptop.key : undefined;
       },
       write: (text) => {
         output += text;
@@ -96,7 +118,7 @@ describe('zigordev-stack up', () => {
     );
   });
 
-  it('then says where each service can be opened', () => {
+  it('then says where each service can be opened, and whether notifications can send push', () => {
     const { io, output } = trial();
     main(['up'], io);
     expect(output()).toBe(
@@ -106,6 +128,8 @@ describe('zigordev-stack up', () => {
         '  http://mail.localhost     Mailpit: every email sent on this laptop',
         '  http://traefik.localhost  Traefik: the routes it knows',
         '  http://alloy.localhost    Alloy: what it receives and where it sends it',
+        '',
+        noKey,
         '',
       ].join('\n')
     );
@@ -145,6 +169,79 @@ describe('zigordev-stack up', () => {
     expect(output()).toBe(
       'zigordev-stack: the services are up, but the dashboards and the alert rules could not be pushed. The lines above say why\n'
     );
+  });
+});
+
+describe('zigordev-stack up with the test key of push', () => {
+  it("hands the key file's text to notifications alone, through the environment of its start", () => {
+    const { io, ran, read, given } = trial(undefined, true, { key: keyText });
+    expect(main(['up'], io)).toBe(0);
+    expect(read).toEqual([keyPath]);
+    expect(ran).toEqual([start, setup, push, mail]);
+    expect(given).toEqual([undefined, undefined, undefined, { FCM_TEST_KEY: keyText.trim() }]);
+  });
+
+  it('says which key notifications signs in with, and never prints the key', () => {
+    const { io, output } = trial(undefined, true, { key: keyText });
+    main(['up'], io);
+    expect(output()).toContain(
+      `\nPush: notifications signs in to Firebase with the key in ~/${testKey.join('/')}.\n`
+    );
+    expect(output()).not.toContain('service_account');
+  });
+
+  it.each([
+    ['is missing', undefined],
+    ['is empty', ' \n'],
+  ])(
+    'starts notifications without a key, and says where the key goes, when the file %s',
+    (_, key) => {
+      const { io, given, output } = trial(undefined, true, key === undefined ? {} : { key });
+      expect(main(['up'], io)).toBe(0);
+      expect(given).toEqual([undefined, undefined, undefined, undefined]);
+      expect(output()).toContain(`\n${noKey}\n`);
+    }
+  );
+
+  it('leaves a key that FCM_TEST_KEY already holds, as the notifications repo does, and reads no file', () => {
+    const { io, read, given, output } = trial(undefined, true, {
+      key: keyText,
+      env: { FCM_TEST_KEY: '{"type":"service_account"}' },
+    });
+    expect(main(['up'], io)).toBe(0);
+    expect(read).toEqual([]);
+    expect(given).toEqual([undefined, undefined, undefined, undefined]);
+    expect(output()).toContain(
+      '\nPush: notifications signs in to Firebase with the key that FCM_TEST_KEY holds.\n'
+    );
+  });
+
+  it('reads the file even when FCM_TEST_KEY is set but blank', () => {
+    const { io, given } = trial(undefined, true, { key: keyText, env: { FCM_TEST_KEY: ' ' } });
+    main(['up'], io);
+    expect(given[3]).toEqual({ FCM_TEST_KEY: keyText.trim() });
+  });
+
+  it('reads no key and says nothing of push when told to run without notifications', () => {
+    const { io, read, given, output } = trial(undefined, true, { key: keyText });
+    expect(main(['up', '--without', 'notifications'], io)).toBe(0);
+    expect(read).toEqual([]);
+    expect(given).toEqual([undefined, undefined, undefined, undefined]);
+    expect(output()).not.toContain('Push:');
+  });
+
+  it('hands the key over again on a reset, which starts notifications anew', () => {
+    const { io, ran, given } = trial(undefined, true, { key: keyText });
+    expect(main(['reset'], io)).toBe(0);
+    expect(ran.at(-1)).toBe(mail);
+    expect(given.at(-1)).toEqual({ FCM_TEST_KEY: keyText.trim() });
+    expect(given.slice(0, -1).every((env) => env === undefined)).toBe(true);
+  });
+
+  it('says nothing of push when notifications does not become healthy', () => {
+    const { io, output } = trial('--wait-timeout 300 notifications-api', true, { key: keyText });
+    expect(main(['up'], io)).toBe(3);
+    expect(output()).not.toContain('Push:');
   });
 });
 

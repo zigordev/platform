@@ -137,7 +137,7 @@ services:
     networks: [zigordev]
 
   notifications-api:
-    image: ghcr.io/zigordev/notifications-api:main@sha256:ccc88fdd3c4469660a16034d40bf84f0c61c4dcac29f5009153e553feb25c140
+    image: ghcr.io/zigordev/notifications-api:main@sha256:cfebd96ccb8c47dc56dc06fe613540422ad90fda0be75f95caa8e99287aa85bb
     profiles: [notifications]
     restart: unless-stopped
     user: "1000:1000"
@@ -161,6 +161,7 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_SECURITY: none
+      FCM_TEST_KEY: ${FCM_TEST_KEY:-}
     depends_on:
       notifications-api-migrate:
         condition: service_completed_successfully
@@ -176,7 +177,7 @@ services:
     networks: [zigordev, notifications]
 
   notifications-api-migrate:
-    image: ghcr.io/zigordev/notifications-api:main@sha256:ccc88fdd3c4469660a16034d40bf84f0c61c4dcac29f5009153e553feb25c140
+    image: ghcr.io/zigordev/notifications-api:main@sha256:cfebd96ccb8c47dc56dc06fe613540422ad90fda0be75f95caa8e99287aa85bb
     profiles: [notifications]
     command: [node, src/migrate.ts]
     restart: "no"

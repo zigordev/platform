@@ -91,7 +91,7 @@ pnpm local:up
 
 `mise install` installs the pinned tools. `pnpm install` installs the dependencies and the git hooks. `pnpm check` runs the full check, and on a clean clone it must end with `check took` and a number of seconds, with no error above it.
 
-`pnpm local:up` starts the shared services and waits until each one is healthy. It then pushes the dashboards and the alert rules, and ends with four addresses. `http://grafana.localhost` and `http://mail.localhost` then open in a browser. The first start downloads about 5 GB of images.
+`pnpm local:up` starts the shared services and waits until each one is healthy. It then pushes the dashboards and the alert rules, and ends with four addresses and a line that says whether notifications can send push. `http://grafana.localhost` and `http://mail.localhost` then open in a browser. The first start downloads about 5 GB of images.
 
 | Command            | What it does                                                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------------- |

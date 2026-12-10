@@ -791,6 +791,26 @@ describe('notifications on the laptop', () => {
     expect(api?.healthcheck?.test?.[0]).toBe('CMD');
     expect(database?.healthcheck?.test?.[0]).toBe('CMD');
   });
+
+  it("takes the test key of push from FCM_TEST_KEY, line breaks and all, which zigordev-stack up fills from the laptop's key file", () => {
+    const key =
+      '{\n  "type": "service_account",\n  "private_key": "-----BEGIN PRIVATE KEY-----\\nMIIEv+/9w0=\\n-----END PRIVATE KEY-----\\n"\n}';
+    const keyed = model(['compose.yaml', 'compose.local.yaml'], 'notifications', {
+      FCM_TEST_KEY: key,
+    });
+    expect(keyed.services['notifications-api']?.environment?.FCM_TEST_KEY).toBe(key);
+  });
+
+  it('starts with an empty key when the laptop has none, so that every push fails as not_configured', () => {
+    expect(api?.environment?.FCM_TEST_KEY).toBe('');
+  });
+
+  it('hands the key to the service alone, never to its migration job, and only on the laptop', () => {
+    expect(migrate?.environment?.FCM_TEST_KEY).toBeUndefined();
+    for (const name of ['compose.yaml', 'compose.production.yaml', '.env.production.example']) {
+      expect(readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')).not.toContain('FCM_');
+    }
+  });
 });
 
 describe('what only the laptop has', () => {
