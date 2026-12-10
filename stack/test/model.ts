@@ -48,7 +48,12 @@ export interface Model {
 
 const folder = fileURLToPath(new URL('../', import.meta.url));
 
-export function model(files: readonly string[], profile?: string): Model {
+export function model(
+  files: readonly string[],
+  profile?: string,
+  extra: Readonly<Record<string, string>> = {}
+): Model {
+  const { FCM_TEST_KEY: _key, ...inherited } = process.env;
   const output = execFileSync(
     'docker',
     [
@@ -59,7 +64,12 @@ export function model(files: readonly string[], profile?: string): Model {
       '--format',
       'json',
     ],
-    { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    {
+      cwd: folder,
+      encoding: 'utf8',
+      env: { ...inherited, ...extra },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
   );
   return JSON.parse(output) as Model;
 }

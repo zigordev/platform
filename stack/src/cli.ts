@@ -1,11 +1,19 @@
 import { join } from 'node:path';
 
-export type Interact = (command: string, args: readonly string[], cwd: string) => number;
+export type Interact = (
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  env?: Readonly<Record<string, string>>
+) => number;
 
 export interface Io {
   readonly folder: string;
+  readonly home: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly interact: Interact;
   readonly has: (path: string) => boolean;
+  readonly read: (path: string) => string | undefined;
   readonly write: (text: string) => void;
 }
 
@@ -14,6 +22,21 @@ export const resources = 'observability';
 
 const mail = ['--profile', 'notifications'] as const;
 const mailServices = ['notifications-api', 'notifications-postgres'] as const;
+
+export const testKey = [
+  '.config',
+  'zigordev',
+  'firebase',
+  'zigordev-test.service-account.json',
+] as const;
+
+const keyFile = join('~', ...testKey);
+
+const pushLines = {
+  set: 'Push: notifications signs in to Firebase with the key that FCM_TEST_KEY holds.',
+  file: `Push: notifications signs in to Firebase with the key in ${keyFile}.`,
+  none: `Push: notifications has no key, so every push fails as not_configured. The key of the test project goes in ${keyFile}.`,
+} as const;
 
 export const addresses = [
   ['http://grafana.localhost', 'Grafana: the logs, traces and metrics of every app'],
@@ -30,7 +53,9 @@ const usage = [
   'up     Starts the shared services and waits until each one is healthy.',
   "       It then sets up Kafka's topics and users, pushes the dashboards",
   '       and the alert rules to the local Grafana, and starts notifications,',
-  "       which delivers every app's email to Mailpit.",
+  "       which delivers every app's email to Mailpit, and its push through",
+  '       the test project of Firebase when ~/.config/zigordev/firebase holds',
+  '       its key.',
   '       When the services are running already, it changes nothing.',
   '       --without notifications stops the shared copy of notifications',
   '       instead, for work on notifications itself.',
@@ -39,12 +64,32 @@ const usage = [
   '',
 ].join('\n');
 
+function command(...args: readonly string[]): readonly string[] {
+  return ['compose', ...files.flatMap((file) => ['--file', file]), ...args];
+}
+
 function compose(io: Io, ...args: readonly string[]): number {
-  return io.interact(
-    'docker',
-    ['compose', ...files.flatMap((file) => ['--file', file]), ...args],
-    io.folder
+  return io.interact('docker', command(...args), io.folder);
+}
+
+function startMail(io: Io): { code: number; key: keyof typeof pushLines } {
+  const args = command(
+    ...mail,
+    'up',
+    '--detach',
+    '--wait',
+    '--wait-timeout',
+    '300',
+    mailServices[0]
   );
+  if ((io.env.FCM_TEST_KEY ?? '').trim() !== '') {
+    return { code: io.interact('docker', args, io.folder), key: 'set' };
+  }
+  const key = io.read(join(io.home, ...testKey))?.trim() ?? '';
+  if (key === '') {
+    return { code: io.interact('docker', args, io.folder), key: 'none' };
+  }
+  return { code: io.interact('docker', args, io.folder, { FCM_TEST_KEY: key }), key: 'file' };
 }
 
 function up(io: Io, withMail: boolean): number {
@@ -75,23 +120,16 @@ function up(io: Io, withMail: boolean): number {
     );
     return pushed;
   }
+  let push: string | undefined;
   if (withMail) {
-    const mailing = compose(
-      io,
-      ...mail,
-      'up',
-      '--detach',
-      '--wait',
-      '--wait-timeout',
-      '300',
-      'notifications-api'
-    );
-    if (mailing !== 0) {
+    const mailing = startMail(io);
+    if (mailing.code !== 0) {
       io.write(
         'zigordev-stack: the services are up, but notifications did not become healthy. The lines above say why\n'
       );
-      return mailing;
+      return mailing.code;
     }
+    push = pushLines[mailing.key];
   } else {
     const stopped = compose(io, ...mail, 'stop', ...mailServices);
     if (stopped !== 0) {
@@ -106,6 +144,7 @@ function up(io: Io, withMail: boolean): number {
     [
       'The shared services are up:',
       ...addresses.map(([address, what]) => `  ${address.padEnd(width)}${what}`),
+      ...(push === undefined ? [] : ['', push]),
       '',
     ].join('\n')
   );
