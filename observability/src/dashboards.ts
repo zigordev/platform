@@ -44,6 +44,7 @@ export const platformPanels = {
   brokerAnswers: 14,
   emailsEnded: 15,
   mailServerAnswers: 16,
+  pushesEnded: 18,
   outsideChecks: 17,
 } as const;
 
@@ -363,6 +364,17 @@ export function platformRows(): Row[] {
         ]),
         overTime(platformPanels.mailServerAnswers, 'The mail server answers', 'short', [
           { expr: mailServerAnswers, legend: '{{service_name}}' },
+        ]),
+      ],
+    },
+    {
+      title: 'Push',
+      panels: [
+        overTime(platformPanels.pushesEnded, 'Pushes that ended, by app and outcome', 'short', [
+          {
+            expr: 'sum by (producer, outcome) (increase(notifications_push_deliveries_total[$__rate_interval]))',
+            legend: '{{producer}}, {{outcome}}',
+          },
         ]),
       ],
     },

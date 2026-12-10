@@ -14,6 +14,7 @@ A runbook is the page to open when an alert fires. It says what the alert means,
 | [Messages are stuck](messages-are-stuck.md)                                    | An app has had messages waiting for 15 minutes, and has handled none of them              | Phone                |
 | [A message reached a dead-letter topic](message-reached-dead-letter-topic.md)  | An app set a message aside, because it could not read it or its handler failed four times | Email                |
 | [An email failed for good](email-failed-for-good.md)                           | The notifications service ended an email as failed, for any reason                        | Email                |
+| [A push failed for good](push-failed-for-good.md)                              | The notifications service ended a push as failed, but for a phone that went away          | Email                |
 | [Jobs are waiting](jobs-are-waiting.md)                                        | A queue of an app has had jobs ready to start for 15 minutes                              | Phone                |
 | [The mail server cannot be reached](mail-server-cannot-be-reached.md)          | The notifications service's check of its mail server has failed for 10 minutes            | Email                |
 | [An app cannot be reached from outside](app-cannot-be-reached-from-outside.md) | The latest outside check of a live product has failed from every place for 5 minutes      | Phone                |
