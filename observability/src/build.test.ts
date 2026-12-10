@@ -18,6 +18,7 @@ const expected = [
   'alert-mail-server-cannot-be-reached.json',
   'alert-message-reached-dead-letter-topic.json',
   'alert-messages-are-stuck.json',
+  'alert-push-failed-for-good.json',
   'alert-restore-test-is-too-old.json',
   'alert-telemetry-went-silent.json',
   'dashboard-app.json',
@@ -121,7 +122,7 @@ describe('the build script', () => {
     const cloudTarget = join(folder, 'cloud');
     expect(attempt([target, cloudTarget])).toEqual({
       code: 0,
-      out: `observability: wrote 16 files to ${target}, and 2 for Grafana Cloud only to ${cloudTarget}\n`,
+      out: `observability: wrote 17 files to ${target}, and 2 for Grafana Cloud only to ${cloudTarget}\n`,
       err: '',
     });
     expect(readdirSync(target).sort()).toEqual(expected);
@@ -147,7 +148,7 @@ describe('the build script', () => {
       encoding: 'utf8',
     });
     expect(output).toBe(
-      `observability: wrote 16 files to ${target}, and 2 for Grafana Cloud only to ${cloudTarget}\n`
+      `observability: wrote 17 files to ${target}, and 2 for Grafana Cloud only to ${cloudTarget}\n`
     );
     expect(readdirSync(target).sort()).toEqual(expected);
     expect(readdirSync(cloudTarget).sort()).toEqual(expectedCloud);

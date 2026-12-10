@@ -155,6 +155,19 @@ export const alerts: readonly Alert[] = [
     panel: platformPanels.emailsEnded,
   },
   {
+    uid: 'push-failed-for-good',
+    title: 'A push failed for good',
+    summary:
+      'A push that {{ $labels.producer }} asked {{ $labels.service_name }} to send has failed for good as {{ $labels.outcome }}, so the phone will not show it',
+    expr: 'sum by (service_name, producer, outcome) (increase(notifications_push_deliveries_total{outcome!~"sent|unregistered|invalid_token"}[10m])) > 0',
+    lookBack: '10m',
+    for: '0s',
+    reaches: 'email',
+    runbook: 'push-failed-for-good.md',
+    dashboard: 'platform',
+    panel: platformPanels.pushesEnded,
+  },
+  {
     uid: 'jobs-are-waiting',
     title: 'Jobs are waiting',
     summary:

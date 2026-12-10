@@ -25,7 +25,7 @@ function alert(uid: string) {
 }
 
 describe('the alerts', () => {
-  it('are thirteen, each with a name of its own', () => {
+  it('are fourteen, each with a name of its own', () => {
     expect(alerts.map((one) => one.uid)).toEqual([
       'app-answers-with-errors',
       'app-is-slow',
@@ -37,6 +37,7 @@ describe('the alerts', () => {
       'messages-are-stuck',
       'message-reached-dead-letter-topic',
       'email-failed-for-good',
+      'push-failed-for-good',
       'jobs-are-waiting',
       'mail-server-cannot-be-reached',
       'app-cannot-be-reached-from-outside',
@@ -224,6 +225,23 @@ describe('an email that failed for good', () => {
 
   it('names the app that asked for the email', () => {
     expect(one.summary).toContain('{{ $labels.producer }}');
+  });
+});
+
+describe('a push that failed for good', () => {
+  const one = alert('push-failed-for-good');
+
+  it('fires at once for every push that the notifications service ended as failed, but for a phone that went away', () => {
+    expect(one.expr).toBe(
+      'sum by (service_name, producer, outcome) (increase(notifications_push_deliveries_total{outcome!~"sent|unregistered|invalid_token"}[10m])) > 0'
+    );
+    expect(one.for).toBe('0s');
+    expect(one.reaches).toBe('email');
+  });
+
+  it('names the app that asked for the push, and why it failed', () => {
+    expect(one.summary).toContain('{{ $labels.producer }}');
+    expect(one.summary).toContain('{{ $labels.outcome }}');
   });
 });
 
