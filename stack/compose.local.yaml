@@ -108,7 +108,7 @@ services:
     networks: [zigordev]
 
   gcx:
-    image: grafana/gcx:v1.9.1@sha256:ff5a224c799029302f1d0b128ec3308338f3a4ea901b4e2f8e7ffe156737ed00
+    image: grafana/gcx:v1.10.0@sha256:44a5dc889091252d018d662253ea5326fbf4733a818268c315457259f760cd81
     profiles: [push]
     restart: "no"
     command: [resources, push, --path, /resources, --on-error, abort]
