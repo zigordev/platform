@@ -19,6 +19,6 @@ locals {
   smtp = {
     user     = "notifications-smtp"
     product  = "notifications"
-    rotation = 1
+    rotation = 2
   }
 }
