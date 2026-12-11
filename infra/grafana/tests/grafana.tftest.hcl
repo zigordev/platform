@@ -81,17 +81,61 @@ run "the_data_sources_sign_in_with_the_read_token" {
   }
 }
 
-run "alerts_go_to_the_owners_address_by_email" {
+run "every_alert_reaches_the_owners_phone_and_email" {
   command = plan
 
   assert {
-    condition     = one(grafana_contact_point.email.email).addresses == tolist(["owner@example.com"])
-    error_message = "The contact point mails the address the owner keeps in Parameter Store."
+    condition     = toset(keys(grafana_contact_point.alerts)) == toset(["wake", "quiet"])
+    error_message = "There is one contact point for the alerts that wake the owner, and one for the quiet ones."
   }
 
   assert {
-    condition     = grafana_notification_policy.main.contact_point == "email"
-    error_message = "Every alert goes to that contact point."
+    condition     = alltrue([for point in grafana_contact_point.alerts : one(point.email).addresses == tolist(["owner@example.com"])])
+    error_message = "Each contact point also mails the address the owner keeps in Parameter Store, as the fallback."
+  }
+
+  assert {
+    condition     = alltrue([for point in grafana_contact_point.alerts : length(point.oncall) == 1])
+    error_message = "Each contact point sends its alerts to IRM, which pushes them to the owner's phone."
+  }
+
+  assert {
+    condition     = alltrue([for integration in grafana_oncall_integration.alerts : integration.type == "grafana_alerting"])
+    error_message = "IRM takes the alerts through integrations made for Grafana's own alerts."
+  }
+
+  assert {
+    condition     = data.grafana_oncall_user.owner.username == "zigordev"
+    error_message = "IRM finds the owner by the Grafana login, which is not personal data."
+  }
+
+  assert {
+    condition     = alltrue([for step in grafana_oncall_escalation.owner : step.type == "notify_persons" && step.position == 0])
+    error_message = "Each escalation chain notifies the owner at once."
+  }
+}
+
+run "only_critical_alerts_wake_the_owner" {
+  command = plan
+
+  assert {
+    condition     = grafana_oncall_escalation.owner["wake"].important && !grafana_oncall_escalation.owner["quiet"].important
+    error_message = "Only the alerts that wake the owner send an important push, which sounds through silent mode."
+  }
+
+  assert {
+    condition     = grafana_notification_policy.main.contact_point == "quiet"
+    error_message = "An alert reaches the owner quietly unless its severity says otherwise."
+  }
+
+  assert {
+    condition = (
+      one(grafana_notification_policy.main.policy).contact_point == "wake" &&
+      one(one(grafana_notification_policy.main.policy).matcher).label == "severity" &&
+      one(one(grafana_notification_policy.main.policy).matcher).match == "=" &&
+      one(one(grafana_notification_policy.main.policy).matcher).value == "critical"
+    )
+    error_message = "An alert whose severity is critical goes to the contact point that wakes the owner."
   }
 }
 
