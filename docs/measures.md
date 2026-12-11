@@ -4,18 +4,18 @@ The plan sets ten targets for the platform. The dashboard Measures in Grafana, f
 
 This page says how each target is measured, and how to take a recorded one again. The numbers live in `observability/src/measures.ts`. To record a new measurement, change the target's `value` and `on` there, and its `how` when the numbers in it changed. The dashboard reaches Grafana Cloud with the next push, which waits for the owner's approval.
 
-| #   | Target                                                                                                              | On the dashboard          | Read                     |
-| --- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------ |
-| 1   | A merge reaches production in under 10 minutes                                                                      | Merge to production       | Recorded                 |
-| 2   | The full check on the laptop takes under 10 minutes                                                                 | Laptop check              | Recorded                 |
-| 3   | A deploy needs no step by hand                                                                                      | Deploy steps by hand      | Recorded                 |
-| 4   | A failed deploy rolls back by itself, with no failed request                                                        | Rollback: failed requests | By the drill of step 7.1 |
-| 5   | A new product runs on the laptop within 1 hour of starting from the template, with no change to toolkit or platform | Template to new product   | When step 7.3 makes CV   |
-| 6   | At most 1 hour of data is lost in the worst case                                                                    | Worst data loss, 7 days   | Live                     |
-| 7   | The host is rebuilt from nothing, with every app running, within 1 hour                                             | Host rebuild              | Recorded                 |
-| 8   | The newest backup is restored and checked every month                                                               | Restore test age          | Live                     |
-| 9   | Every rule names the check that enforces it                                                                         | Rules without a check     | Recorded                 |
-| 10  | The monthly bill stays within the budget for the size of the platform                                               | Last month's AWS bill     | Recorded                 |
+| #   | Target                                                                                                              | On the dashboard          | Read                   |
+| --- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------- |
+| 1   | A merge reaches production in under 10 minutes                                                                      | Merge to production       | Recorded               |
+| 2   | The full check on the laptop takes under 10 minutes                                                                 | Laptop check              | Recorded               |
+| 3   | A deploy needs no step by hand                                                                                      | Deploy steps by hand      | Recorded               |
+| 4   | A failed deploy rolls back by itself, with no failed request                                                        | Rollback: failed requests | Recorded               |
+| 5   | A new product runs on the laptop within 1 hour of starting from the template, with no change to toolkit or platform | Template to new product   | When step 7.3 makes CV |
+| 6   | At most 1 hour of data is lost in the worst case                                                                    | Worst data loss, 7 days   | Live                   |
+| 7   | The host is rebuilt from nothing, with every app running, within 1 hour                                             | Host rebuild              | Recorded               |
+| 8   | The newest backup is restored and checked every month                                                               | Restore test age          | Live                   |
+| 9   | Every rule names the check that enforces it                                                                         | Rules without a check     | Recorded               |
+| 10  | The monthly bill stays within the budget for the size of the platform                                               | Last month's AWS bill     | Recorded               |
 
 Take a recorded one again when what it measures changes, and at least once a month. Each section below says how.
 
@@ -59,7 +59,11 @@ Each line must end in `branch_policy` alone. The environment `infrastructure`, w
 
 ## 4. Rollback: failed requests
 
-The number of requests that fail while a deploy that failed puts the version before back. Nobody has measured it yet. The rollback drill of step 7.1 measures it on the notifications service in production, and its runbook will say how to take it again. Until then the panel says `Measured in step 7.1`.
+The number of requests that fail while a deploy that failed puts the version before back.
+
+On 2026-12-11 the rollback drill of step 7.1 took it on the notifications service in production: none of the 1,097 answers taken through the drill failed. The workflow asked for the rollback 120 s after the host's `deployed`, and the host answered `rolled-back` 51 s later.
+
+To take it again, run the drill in the [rollback runbook](runbooks/rollback.md). Its probe counts the answers that failed, and its table "Last runs" holds every result.
 
 ## 5. Template to new product
 

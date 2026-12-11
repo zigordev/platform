@@ -134,7 +134,7 @@ describe('the measures dashboard', () => {
 
   it('names the step that measures a target nobody has measured yet, and does not paint it green', () => {
     const later = readings('later');
-    expect(later.map((target) => target.reading.step)).toEqual(['7.1', '7.3']);
+    expect(later.map((target) => target.reading.step)).toEqual(['7.3']);
     for (const target of later) {
       const panel = panelOf(target.panel);
       expect(panel.targets ?? []).toEqual([]);
