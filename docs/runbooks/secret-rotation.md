@@ -37,6 +37,14 @@ A running container keeps the values it read when it started. So after a secret 
 - The email worker pauses while the mail check is `down`. Requested emails wait in the queue, and go out once the new container's check passes. A send that SES refuses with `535` is tried again, and never counts as failed for good.
 - "The mail server cannot be reached" turns Pending after about 2.5 minutes of failed checks, and fires 10 minutes later as a quiet push. So the re-run has to follow the apply within about 12 minutes, or the owner gets that push. On 2026-12-11 the re-run took 42 seconds to a new container with working mail.
 
+## Why one step
+
+On 2026-12-11, after the drill, the owner chose to keep this way: one pull request, then the re-run. Mail pauses for about a minute when the re-run follows at once, and no email is lost, while the old key stops working at once, which matters most after a leak. Three other ways were turned down:
+
+- Two steps: a second key, a deploy, then the old key's removal. Mail would not pause, but it takes two pull requests, and a leaked key stays alive in between.
+- Platform's pipeline starts notifications' deploy by itself. That needs a new permission across repos, and the pause stays.
+- AWS Secrets Manager, with two users that take turns, the way an enterprise rotates. It costs $0.40 a secret a month and $0.05 per 10,000 calls, on AWS's page of 2026-12-11.
+
 ## Test it
 
 This is the drill of step 7.1. It takes about 20 minutes, and needs three words from the owner: the merge, the approval of the apply, and the re-run.

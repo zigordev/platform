@@ -563,6 +563,8 @@ The timer `platform-restore-test.timer` runs `platform-backup restore-test` on t
 3. It restores the roles, then every database, and compares each table's row count with the counts taken with the dump. Any difference fails the test.
 4. It removes the container, whatever the result.
 
+The test proves that each dump restores. Bringing a product's data back in production is a step by hand, with the owner's yes: [Restore from backup](runbooks/restore-from-backup.md) has the script, which the drill of 2026-12-11 ran on notifications.
+
 Both jobs keep the time of their last success on the data disk, in `/srv/data/platform/backups`, so a rebuilt host remembers them. Both write it for the telemetry agent, in `/var/lib/platform/metrics/backup-dump.prom` and `backup-restore-test.prom`, as `platform_backup_last_success_timestamp_seconds` and `platform_restore_test_last_success_timestamp_seconds` for each `compose_project`. A store whose job never passed reports 0.
 
 Two alerts watch them, on the owner's phone and by email, and the Platform dashboard's row "Backups" shows both ages. The first sounds through silent mode:
