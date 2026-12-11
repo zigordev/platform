@@ -10,9 +10,11 @@ import {
   slowestAllowed,
 } from './alerts.ts';
 import { appPanels, freeLimits, platformPanels, usagePanels } from './dashboards.ts';
+import { severities } from './resources.ts';
 
 const runbookFolder = fileURLToPath(new URL('../../docs/runbooks/', import.meta.url));
 const outsideChecks = fileURLToPath(new URL('../../infra/grafana/checks.tf', import.meta.url));
+const routing = fileURLToPath(new URL('../../infra/grafana/locals.tf', import.meta.url));
 
 const every = [...alerts, ...cloudAlerts];
 
@@ -75,10 +77,42 @@ describe('the alerts', () => {
     expect(known).toContain(one.panel);
   });
 
-  it.each(every)('$uid says in a sentence what is wrong, and whom it reaches', (one) => {
+  it.each(every)('$uid says in a sentence what is wrong, and whether it wakes the owner', (one) => {
     expect(one.summary.length).toBeGreaterThan(30);
     expect(one.summary.endsWith('.')).toBe(false);
-    expect(['phone', 'email']).toContain(one.reaches);
+    expect(typeof one.wakes).toBe('boolean');
+  });
+});
+
+describe('the alerts that wake the owner', () => {
+  it('are the six the owner chose on 2026-12-10, and no other', () => {
+    expect(
+      every
+        .filter((one) => one.wakes)
+        .map((one) => one.uid)
+        .sort()
+    ).toEqual([
+      'app-answers-with-errors',
+      'app-cannot-be-reached-from-outside',
+      'backup-is-too-old',
+      'host-is-filling-up',
+      'kafka-broker-is-down',
+      'telemetry-went-silent',
+    ]);
+  });
+
+  it('carry the severity that infra/grafana sends as an important push, and the others the one it sends as a quiet push', () => {
+    const levels = readFileSync(routing, 'utf8');
+    expect(levels).toMatch(
+      new RegExp(
+        `wake\\s*=\\s*\\{[^}]*severity\\s*=\\s*"${severities.wakes}"[^}]*important\\s*=\\s*true`
+      )
+    );
+    expect(levels).toMatch(
+      new RegExp(
+        `quiet\\s*=\\s*\\{[^}]*severity\\s*=\\s*"${severities.quiet}"[^}]*important\\s*=\\s*false`
+      )
+    );
   });
 });
 
@@ -220,7 +254,7 @@ describe('an email that failed for good', () => {
       'sum by (service_name, producer) (increase(notifications_email_deliveries_total{outcome="failed"}[10m])) > 0'
     );
     expect(one.for).toBe('0s');
-    expect(one.reaches).toBe('email');
+    expect(one.wakes).toBe(false);
   });
 
   it('names the app that asked for the email', () => {
@@ -236,7 +270,7 @@ describe('a push that failed for good', () => {
       'sum by (service_name, producer, outcome) (increase(notifications_push_deliveries_total{outcome!~"sent|unregistered|invalid_token"}[10m])) > 0'
     );
     expect(one.for).toBe('0s');
-    expect(one.reaches).toBe('email');
+    expect(one.wakes).toBe(false);
   });
 
   it('names the app that asked for the push, and why it failed', () => {
@@ -253,7 +287,7 @@ describe('jobs that are waiting', () => {
       'max by (service_name, messaging_destination_name) (pgboss_queue_jobs{pgboss_job_state="ready"}) > 0'
     );
     expect(one.for).toBe('15m');
-    expect(one.reaches).toBe('phone');
+    expect(one.wakes).toBe(false);
   });
 
   it('names the app and the queue', () => {
@@ -268,7 +302,7 @@ describe('a mail server that cannot be reached', () => {
   it("means the notifications service's own check of its mail server has failed for 10 minutes", () => {
     expect(one.expr).toBe('(1 - max by (service_name) (notifications_provider_up)) > 0');
     expect(one.for).toBe('10m');
-    expect(one.reaches).toBe('email');
+    expect(one.wakes).toBe(false);
   });
 });
 
@@ -278,7 +312,7 @@ describe('an app that cannot be reached from outside', () => {
   it('means the latest outside check of a product failed from every place, for 5 minutes', () => {
     expect(one.expr).toBe('(1 - max by (product) (probe_success{product!=""})) > 0');
     expect(one.for).toBe('5m');
-    expect(one.reaches).toBe('phone');
+    expect(one.wakes).toBe(true);
     expect(one.summary).toContain('{{ $labels.product }}');
   });
 
@@ -308,8 +342,8 @@ describe('a free limit that is near', () => {
     }
   });
 
-  it('fires at once and reaches the owner by email', () => {
+  it('fires at once, and does not wake the owner', () => {
     expect(one.for).toBe('0s');
-    expect(one.reaches).toBe('email');
+    expect(one.wakes).toBe(false);
   });
 });

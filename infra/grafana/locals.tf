@@ -24,8 +24,13 @@ locals {
   }
 
   alerts = {
-    contact_point   = "email"
+    owner           = "zigordev"
     group_by        = ["grafana_folder", "alertname"]
     repeat_interval = "4h"
+
+    levels = {
+      wake  = { name = "Alerts that wake the owner", severity = "critical", important = true }
+      quiet = { name = "Quiet alerts", severity = "warning", important = false }
+    }
   }
 }

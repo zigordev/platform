@@ -94,8 +94,8 @@ describe.each(alerts)('the file of the alert $uid', (alert) => {
     });
   });
 
-  it('says whom it reaches, links its runbook, and opens its panel', () => {
-    expect(spec.labels).toEqual({ severity: alert.reaches });
+  it('says whether it wakes the owner, links its runbook, and opens its panel', () => {
+    expect(spec.labels).toEqual({ severity: alert.wakes ? 'critical' : 'warning' });
     expect(spec.annotations).toEqual({
       summary: alert.summary,
       runbook_url: `https://github.com/zigordev/platform/blob/main/docs/runbooks/${alert.uid}.md`,

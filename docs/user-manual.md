@@ -70,7 +70,7 @@ An app that runs jobs through pg-boss gets "Jobs are waiting", when a queue has 
 
 The Platform dashboard shows the machine, the ingress, who is reporting, the backups, the Kafka broker, the notifications service's emails and pushes, and the outside checks. Five more alerts watch the platform itself: the host filling up, telemetry going silent, a backup or a restore test that is too old, and the Kafka broker not answering. Three watch what the notifications service delivers for every app: "An email failed for good", "The mail server cannot be reached" and "A push failed for good". The last never fires for a phone that went away, which the app forgets by itself. Grafana Cloud alone has one more, "A free limit is near", because it reads Grafana Cloud's own numbers.
 
-Each alert links [its runbook](runbooks/README.md), and opens the panel that shows the problem. On the laptop the rules run and notify nobody.
+Each alert links [its runbook](runbooks/README.md), and opens the panel that shows the problem. In production each alert reaches the owner's phone and email. Six sound even when the phone is on silent: an app that cannot be reached from outside or answers with errors, a backup that is too old, the host filling up, the Kafka broker down and telemetry gone silent. On the laptop the rules run and notify nobody.
 
 The Measures dashboard shows the plan's ten targets for the platform, each as one number: green while it holds, and red when it does not. Two read the platform's numbers live, the age of the backups and of the restore test. The others show their last measurement under its date, or the step of the plan that will measure them. [Measure the ten targets](measures.md) says how each is measured, and how to take one again.
 

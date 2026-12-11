@@ -10,7 +10,7 @@ Every piece of the platform on one page: where it runs, what it does, how to rea
 | The host      | One server in AWS, a t4g.medium with 2 processors and 4 GB of memory, on Ubuntu 26.04 in eu-west-1, Ireland. No inbound port is open | `infra/host`, through the pipeline, after the owner approves the apply | About $34 a month: the server $26.86, its public address $3.65, its disks $3.52      |
 | AWS           | The account around the host: the backups, the secrets, the email, the deploy commands and GitHub's sign-in                           | The stacks in `infra/`, through the pipeline                           | About $3 a month more: 2 keys $2, the snapshots under $0.50, storage and email cents |
 | Cloudflare    | The domain `zigordev.com`, its records, and the tunnel that brings each request to the host                                          | `infra/cloudflare`                                                     | Nothing, on the free plan                                                            |
-| Grafana Cloud | The stores of metrics, logs and traces, the dashboards, the alerts and the outside checks                                            | `infra/grafana-cloud`, `infra/grafana` and `observability/`            | Nothing, on the free tier. The dashboard Free limits shows how much of it is in use  |
+| Grafana Cloud | The stores of metrics, logs and traces, the dashboards, the alerts, the outside checks, and IRM, which pages the owner's phone       | `infra/grafana-cloud`, `infra/grafana` and `observability/`            | Nothing, on the free tier. The dashboard Free limits shows how much of it is in use  |
 | GitHub        | The repos, the pipelines, the images and the repos' settings                                                                         | `infra/github`, and the bootstrap for the environment `infrastructure` | Nothing, for public repos                                                            |
 | npm           | The public packages `@zigordev/*`                                                                                                    | toolkit's release, and this repo's for `@zigordev/stack`               | Nothing                                                                              |
 
@@ -107,14 +107,15 @@ The domain's registration is not in the code.
 
 ## In Grafana Cloud
 
-| Piece                            | What it does                                                                                         | Made by          |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------- |
-| The stores                       | Metrics, logs and traces, which the agent on the host sends                                          | Grafana Cloud    |
-| The data sources                 | `prometheus`, `loki` and `tempo`, which the dashboards and alerts read                               | `infra/grafana`  |
-| The dashboards                   | App, Platform and Measures, which every Grafana gets, and Free limits, which only Grafana Cloud gets | `observability/` |
-| The alert rules                  | Fourteen that every Grafana gets, and "A free limit is near", which only Grafana Cloud gets          | `observability/` |
-| The contact point and its policy | Send every alert to the zigordev inbox by email                                                      | `infra/grafana`  |
-| The outside checks               | Ask each live product's `/health` every 5 minutes, from Frankfurt and London                         | `infra/grafana`  |
+| Piece                         | What it does                                                                                         | Made by          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------- |
+| The stores                    | Metrics, logs and traces, which the agent on the host sends                                          | Grafana Cloud    |
+| The data sources              | `prometheus`, `loki` and `tempo`, which the dashboards and alerts read                               | `infra/grafana`  |
+| The dashboards                | App, Platform and Measures, which every Grafana gets, and Free limits, which only Grafana Cloud gets | `observability/` |
+| The alert rules               | Fourteen that every Grafana gets, and "A free limit is near", which only Grafana Cloud gets          | `observability/` |
+| The contact points and policy | Send every alert to the owner's phone through IRM, loud or quiet by its `severity`, and by email     | `infra/grafana`  |
+| IRM's integrations            | Turn each alert into a push to the owner's phone, an important one from `wake`                       | `infra/grafana`  |
+| The outside checks            | Ask each live product's `/health` every 5 minutes, from Frankfurt and London                         | `infra/grafana`  |
 
 ## In GitHub
 
@@ -140,7 +141,7 @@ Every secret lives in Parameter Store, and nothing else holds a copy. No value i
 | `/platform/CLOUDFLARE_API_TOKEN`                                                                                                | The owner             | `infra/cloudflare`                                                                          |
 | `/platform/CLOUDFLARE_TUNNEL_TOKEN`                                                                                             | The owner             | `cloudflared` on the host                                                                   |
 | `/platform/GITHUB_APP_PRIVATE_KEY`                                                                                              | The owner             | `infra/github`                                                                              |
-| `/platform/ALERT_EMAIL`                                                                                                         | The owner             | `infra/grafana`'s contact point                                                             |
+| `/platform/ALERT_EMAIL`                                                                                                         | The owner             | `infra/grafana`'s contact points                                                            |
 | `/platform/KAFKA_ADMIN_PASSWORD`, `/platform/KAFKA_SETUP_PASSWORD`                                                              | The owner             | The broker and its job on the host                                                          |
 | `/<product>/KAFKA_PASSWORD`                                                                                                     | The owner             | The product, and the broker's job that makes its user                                       |
 | `/notifications/NOTIFICATIONS_API_SMTP_USER`, `/notifications/NOTIFICATIONS_API_SMTP_PASSWORD`                                  | `infra/email`         | The notifications service, to send through SES                                              |

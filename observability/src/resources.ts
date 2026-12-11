@@ -39,6 +39,8 @@ export function dashboardManifest(model: dashboard.Dashboard): Manifest {
     .build();
 }
 
+export const severities = { wakes: 'critical', quiet: 'warning' } as const;
+
 export interface Alert {
   readonly uid: string;
   readonly title: string;
@@ -46,7 +48,7 @@ export interface Alert {
   readonly expr: string;
   readonly lookBack: string;
   readonly for: string;
-  readonly reaches: 'phone' | 'email';
+  readonly wakes: boolean;
   readonly runbook: string;
   readonly dashboard: string;
   readonly panel: number;
@@ -64,7 +66,7 @@ export function alertManifest(alert: Alert): Manifest {
       for: alert.for,
       noDataState: 'Ok',
       execErrState: 'Error',
-      labels: { severity: alert.reaches },
+      labels: { severity: alert.wakes ? severities.wakes : severities.quiet },
       annotations: {
         summary: alert.summary,
         runbook_url: `${runbooks}/${alert.runbook}`,
