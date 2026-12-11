@@ -40,7 +40,7 @@ for dir in "$root"/*/; do
       continue
     fi
     tofu -chdir="$dir" init -input=false -lockfile=readonly -no-color > /dev/null
-    tofu -chdir="$dir" apply -input=false -auto-approve -lock-timeout=120s -no-color | hide
+    tofu -chdir="$dir" apply -input=false -auto-approve -concise -lock-timeout=120s -no-color | hide
     continue
   fi
 
