@@ -341,7 +341,7 @@ Nobody stores them by hand. This shows that both exist, without reading their va
 aws ssm describe-parameters --profile platform-ops --region eu-west-1 --parameter-filters Key=Path,Values=/notifications --query 'Parameters[].Name'
 ```
 
-A new password follows a leak, or any moment when someone may have seen the values. Raise `local.smtp.rotation` in `infra/email/locals.tf`, in a pull request. Its apply makes the new key first, writes the new values, and then deletes the old key, so the user never holds more than the two keys AWS allows. The notifications service reads the values when it deploys, so its mail fails from the apply until its next deploy.
+A new password follows a leak, or any moment when someone may have seen the values. Raise `local.smtp.rotation` in `infra/email/locals.tf`, in a pull request. Its apply makes the new key first, writes the new values, and then deletes the old key, so the user never holds more than the two keys AWS allows. The notifications service reads the values when it deploys, so its mail fails from the apply until its next deploy. Run its last deploy again as soon as the apply is done, as [Secret rotation](runbooks/secret-rotation.md) says.
 
 The pipeline's logs hide every access key id, as they hide the account number: AWS's `GetAccessKeyInfo` tells any AWS caller which account a key id belongs to.
 
