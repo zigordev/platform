@@ -241,6 +241,12 @@ describe('infra/run.sh apply', () => {
     expect(args[0]).not.toContain('-lock=false');
   });
 
+  it('applies concisely, so no id read or refreshed during the apply reaches the public log', () => {
+    const args = run('apply').applyArgs.split('\n').filter(Boolean);
+    expect(args).toHaveLength(1);
+    expect(args[0]?.split(' ')).toContain('-concise');
+  });
+
   it('hides the account number and access key ids in its log, which a public repo shows to anyone', () => {
     const result = run('apply');
     expect(result.stdout).toContain('applied host in account <account> with the key <access key>');

@@ -367,7 +367,7 @@ Production's telemetry goes to Grafana Cloud, on its free plan, in the stack `me
 | `/platform/GRAFANA_CHECKS_TOKEN`                                                                                                                                                                                               | The outside checks' own token                                              | The stack `infra/grafana`                                                   |
 | `/platform/GRAFANA_URL`, `GRAFANA_STACK_ID`, `GRAFANA_OTLP_URL`, `GRAFANA_LOKI_URL`, `GRAFANA_LOKI_USER`, `GRAFANA_PROMETHEUS_URL`, `GRAFANA_PROMETHEUS_USER`, `GRAFANA_TEMPO_URL`, `GRAFANA_TEMPO_USER`, `GRAFANA_CHECKS_URL` | The stack's addresses and ids, as plain strings                            | The host and the stack `infra/grafana`                                      |
 
-Every token covers this one stack. The stack's numeric id works like an account number, so the code marks it sensitive, and the pipeline plans with `-concise`: no Grafana id reaches the public run summary.
+Every token covers this one stack. The stack's numeric id works like an account number, so the code marks it sensitive, and the pipeline plans and applies with `-concise`: the stack's id reaches neither the public run summary nor the apply's log.
 
 ### The stack
 
