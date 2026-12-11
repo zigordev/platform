@@ -16,14 +16,38 @@ mkdir -p "$TF_PLUGIN_CACHE_DIR"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 outputs="${GITHUB_OUTPUT:-/dev/null}"
 laptop_only="bootstrap"
+stack_id_parameter="/platform/GRAFANA_STACK_ID"
+stack_id=""
 
 hide() {
+  local rules=(-e 's/AKIA[A-Z0-9]{16}/<access key>/g')
   if [ -n "${AWS_ACCOUNT_ID:-}" ]; then
-    sed -E -e "s/${AWS_ACCOUNT_ID}/<account>/g" -e 's/AKIA[A-Z0-9]{16}/<access key>/g'
-  else
-    sed -E 's/AKIA[A-Z0-9]{16}/<access key>/g'
+    rules+=(-e "s/${AWS_ACCOUNT_ID}/<account>/g")
   fi
+  if [ -n "$stack_id" ]; then
+    rules+=(-e "s/${stack_id}/<stack id>/g")
+  fi
+  sed -E "${rules[@]}"
 }
+
+errors="$(mktemp)"
+if ! found="$(aws ssm get-parameters --region eu-west-1 --names "$stack_id_parameter" --query 'Parameters[].Value' --output text 2> "$errors")"; then
+  hide < "$errors" >&2
+  rm -f "$errors"
+  echo "Cannot read $stack_id_parameter, the Grafana stack's id, which this script hides from its logs and summaries" >&2
+  exit 1
+fi
+rm -f "$errors"
+case "$found" in
+  *[!0-9]*)
+    echo "$stack_id_parameter does not hold a number, so this script cannot hide it" >&2
+    exit 1
+    ;;
+esac
+stack_id="$found"
+if [ -n "$stack_id" ] && [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+  echo "::add-mask::$stack_id"
+fi
 
 to_apply=()
 drifted=()
