@@ -34,9 +34,10 @@ Every rule answers with a number above 0 while it should fire, and with nothing 
 
 A drill runs a repair once on purpose, so its steps are known and tried before they are needed. Step 7.1 of the plan runs four, and each has its own page.
 
-| Drill                                  | Page                            | Last run                        |
-| -------------------------------------- | ------------------------------- | ------------------------------- |
-| A test alert reaches the owner's phone | [Phone alerts](phone-alerts.md) | 2026-12-11, passed on an iPhone |
+| Drill                                  | Page                            | Last run                                                    |
+| -------------------------------------- | ------------------------------- | ----------------------------------------------------------- |
+| A test alert reaches the owner's phone | [Phone alerts](phone-alerts.md) | 2026-12-11, passed on an iPhone                             |
+| A failed deploy rolls back by itself   | [Rollbacks](rollback.md)        | 2026-12-11, passed on notifications, with no failed request |
 
 ## How a runbook is written
 
