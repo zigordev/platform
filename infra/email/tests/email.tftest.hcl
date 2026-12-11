@@ -121,8 +121,8 @@ run "the_mail_user_may_only_send_raw_email_as_the_domain" {
   }
 
   assert {
-    condition     = terraform_data.smtp_rotation.input == 1
-    error_message = "The key is in its first generation. Raising local.smtp.rotation replaces it."
+    condition     = terraform_data.smtp_rotation.input == 2
+    error_message = "The key is in its second generation, since the secret drill of 2026-12-11. Raising local.smtp.rotation replaces it."
   }
 }
 
