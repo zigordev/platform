@@ -98,9 +98,10 @@ export const targets: readonly Target[] = [
     unit: 'none',
     redFrom: 1,
     reading: {
-      kind: 'later',
-      step: '7.1',
-      how: 'The rollback drill of step 7.1 measures it, on the notifications service in production.',
+      kind: 'measured',
+      value: 0,
+      on: '2026-12-11',
+      how: 'The rollback drill of step 7.1, on the notifications service in production: none of the 1,097 answers taken through the drill failed, and the host put the version before back 51 s after the workflow asked. [The rollback runbook](https://github.com/zigordev/platform/blob/main/docs/runbooks/rollback.md) says how to take it again.',
     },
   },
   {
