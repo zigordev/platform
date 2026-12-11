@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 const script = fileURLToPath(new URL('../infra/run.sh', import.meta.url));
 const account = '111122223333';
 const key = 'AKIAIOSFODNN7EXAMPLE';
+const stackId = '7654321';
 
 const fakeTofu = `#!/usr/bin/env bash
 dir="\${1#-chdir=}"
@@ -32,6 +33,7 @@ case "$command" in
     ;;
   plan)
     echo "planning $stack in account ${account}"
+    echo "reading the stack ${stackId}"
     echo "$*" >> "$FAKE_PLAN_ARGS"
     for arg in "$@"; do
       case "$arg" in -out=*) : > "\${arg#-out=}" ;; esac
@@ -40,13 +42,24 @@ case "$command" in
     ;;
   show)
     echo "the plan of $stack in account ${account} with the key ${key}"
+    echo "the installation https://checks;${stackId} must be replaced"
     ;;
   apply)
     echo "apply $stack" >> "$FAKE_LOG"
     echo "$*" >> "$FAKE_APPLY_ARGS"
     echo "applied $stack in account ${account} with the key ${key}"
+    echo "refreshed the stack ${stackId}"
     ;;
 esac
+`;
+
+const fakeAws = `#!/usr/bin/env bash
+echo "$*" >> "$FAKE_AWS_ARGS"
+if [ "\${FAKE_AWS_EXIT:-0}" != "0" ]; then
+  echo "An error occurred (AccessDeniedException): arn:aws:sts::${account}:assumed-role/platform-opentofu-plan is not authorized" >&2
+  exit "$FAKE_AWS_EXIT"
+fi
+printf '%s\\n' "\${FAKE_STACK_ID-${stackId}}"
 `;
 
 interface Run {
@@ -58,6 +71,7 @@ interface Run {
   readonly applied: string;
   readonly planArgs: string;
   readonly applyArgs: string;
+  readonly awsArgs: string;
 }
 
 let work: string;
@@ -68,7 +82,8 @@ function run(mode: string, fakes: Record<string, string> = {}): Run {
   const applied = join(work, 'applied.log');
   const planArgs = join(work, 'plan-args.log');
   const applyArgs = join(work, 'apply-args.log');
-  for (const file of [summary, outputs, applied, planArgs, applyArgs]) {
+  const awsArgs = join(work, 'aws-args.log');
+  for (const file of [summary, outputs, applied, planArgs, applyArgs, awsArgs]) {
     writeFileSync(file, '');
   }
   const result = spawnSync('bash', [script, mode], {
@@ -83,6 +98,8 @@ function run(mode: string, fakes: Record<string, string> = {}): Run {
       FAKE_LOG: applied,
       FAKE_PLAN_ARGS: planArgs,
       FAKE_APPLY_ARGS: applyArgs,
+      FAKE_AWS_ARGS: awsArgs,
+      GITHUB_ACTIONS: '',
       ...fakes,
     },
   });
@@ -95,6 +112,7 @@ function run(mode: string, fakes: Record<string, string> = {}): Run {
     applied: readFileSync(applied, 'utf8'),
     planArgs: readFileSync(planArgs, 'utf8'),
     applyArgs: readFileSync(applyArgs, 'utf8'),
+    awsArgs: readFileSync(awsArgs, 'utf8'),
   };
 }
 
@@ -103,6 +121,8 @@ beforeEach(() => {
   mkdirSync(join(work, 'bin'));
   writeFileSync(join(work, 'bin', 'tofu'), fakeTofu);
   chmodSync(join(work, 'bin', 'tofu'), 0o755);
+  writeFileSync(join(work, 'bin', 'aws'), fakeAws);
+  chmodSync(join(work, 'bin', 'aws'), 0o755);
   for (const stack of ['bootstrap', 'host']) {
     mkdirSync(join(work, 'infra', stack), { recursive: true });
     writeFileSync(join(work, 'infra', stack, 'providers.tf'), '');
@@ -252,6 +272,62 @@ describe('infra/run.sh apply', () => {
     expect(result.stdout).toContain('applied host in account <account> with the key <access key>');
     expect(result.stdout).not.toContain(account);
     expect(result.stdout).not.toContain(key);
+  });
+});
+
+describe("infra/run.sh and the Grafana stack's id", () => {
+  it('reads the id from Parameter Store once, in the region that stores it', () => {
+    expect(run('plan').awsArgs).toBe(
+      'ssm get-parameters --region eu-west-1 --names /platform/GRAFANA_STACK_ID --query Parameters[].Value --output text\n'
+    );
+  });
+
+  it('hides the id in the summary, where a diff can show it in an id that holds it', () => {
+    const result = run('plan', { FAKE_HOST: '2' });
+    expect(result.summary).toContain('the installation https://checks;<stack id> must be replaced');
+    expect(result.summary).toContain('reading the stack <stack id>');
+    expect(result.summary).not.toContain(stackId);
+  });
+
+  it('hides the id in the log of an apply, which a public repo shows to anyone', () => {
+    const result = run('apply');
+    expect(result.stdout).toContain('refreshed the stack <stack id>');
+    expect(result.stdout).not.toContain(stackId);
+  });
+
+  it('asks GitHub to hide the id in every later line of the log, and only in GitHub', () => {
+    expect(run('plan', { GITHUB_ACTIONS: 'true' }).stdout.split('\n')[0]).toBe(
+      `::add-mask::${stackId}`
+    );
+    expect(run('plan').stdout).not.toContain('::add-mask::');
+  });
+
+  it('plans as before when no id is stored yet, as in a new account', () => {
+    const result = run('plan', { FAKE_STACK_ID: '', FAKE_HOST: '2', GITHUB_ACTIONS: 'true' });
+    expect(result.code).toBe(0);
+    expect(result.outputs).toBe('apply=host\n');
+    expect(result.stdout).not.toContain('::add-mask::');
+  });
+
+  it.each(['plan', 'drift', 'apply'])(
+    'stops %s mode before it plans or applies anything when it cannot read the id, and hides the account in the error',
+    (mode) => {
+      const result = run(mode, { FAKE_AWS_EXIT: '254' });
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain('Cannot read /platform/GRAFANA_STACK_ID');
+      expect(result.stderr).toContain('arn:aws:sts::<account>:assumed-role');
+      expect(result.stderr).not.toContain(account);
+      expect(result.planArgs).toBe('');
+      expect(result.applyArgs).toBe('');
+    }
+  );
+
+  it('stops when the parameter holds something else than a number, and never prints it', () => {
+    const result = run('plan', { FAKE_STACK_ID: 'stack-7654321' });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('/platform/GRAFANA_STACK_ID does not hold a number');
+    expect(`${result.stdout}${result.stderr}`).not.toContain('stack-7654321');
+    expect(result.planArgs).toBe('');
   });
 });
 
