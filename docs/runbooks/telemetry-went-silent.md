@@ -22,5 +22,5 @@ The apps themselves may be fine. This alert says that we would not know if they 
 | The agent's container is not running            | On the laptop, `pnpm local:up` starts it again. On the host, from phase 3, the deploy of the shared services does |
 | The agent restarts again and again              | Its config is wrong. The log names the line. Fix `stack/compose.yaml` through a pull request                      |
 | The agent runs, and its log says it cannot send | The address or the sign-in of the destination is wrong, or the destination is down                                |
-| The Docker proxy is not healthy                 | The agent cannot list containers. `docker logs platform-docker-proxy-1` says why                                  |
+| The Docker proxy is unhealthy or restarting     | The agent cannot list containers. `docker logs platform-docker-proxy-1` says why                                  |
 | The whole machine is gone                       | This alert is then only the first sign. From phase 3, the check from outside fires too, and the host is rebuilt   |

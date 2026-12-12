@@ -186,6 +186,14 @@ describe('the Docker proxy', () => {
     expect(allowed.sort()).toEqual(['-allowGET', '-allowHEAD', '-allowfrom', '-allowhealthcheck']);
   });
 
+  it("stops itself within 10 seconds when Docker's socket stops answering, so that Docker starts it again on the new socket", () => {
+    const hosted = production.services['docker-proxy'];
+    expect(hosted?.command).toEqual(
+      expect.arrayContaining(['-watchdoginterval=10', '-stoponwatchdog'])
+    );
+    expect(hosted?.restart).toBe('unless-stopped');
+  });
+
   it('lets them read containers, their logs, events and networks, and nothing with a secret in it', () => {
     const get = (proxy?.command ?? []).find((argument) => argument.startsWith('-allowGET='));
     expect(get).toBe(

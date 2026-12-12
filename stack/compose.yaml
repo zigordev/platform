@@ -11,6 +11,8 @@ services:
       - -allowGET=/v1\..{1,2}/(version|info|events.*|containers/json.*|containers/[^/]+/json|containers/[^/]+/logs.*|networks.*)
       - -allowHEAD=/_ping
       - -allowhealthcheck
+      - -watchdoginterval=10
+      - -stoponwatchdog
       - -shutdowngracetime=5
     init: true
     read_only: true
