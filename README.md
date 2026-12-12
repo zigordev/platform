@@ -30,7 +30,7 @@ It also draws one line that is easy to check. Only this repo can change AWS, Clo
 
 ## What it is built with
 
-The shared services are six containers. [stack/README.md](stack/README.md) explains each one.
+The shared services are seven containers. [stack/README.md](stack/README.md) explains each one.
 
 | Tool                      | What it does here                                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |

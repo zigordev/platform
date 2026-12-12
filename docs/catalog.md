@@ -25,6 +25,7 @@ So production costs about $37 to $38 a month, all of it in AWS. The prices are A
 | `traefik`                   | The ingress                                                | Port 80, and its own pages at `http://traefik.localhost`                             |
 | `docker-proxy`              | The filtered door to Docker                                | Nowhere: only the ingress and the agent use it                                       |
 | `alloy`                     | The telemetry agent                                        | `http://127.0.0.1:4318` for an app outside a container, and `http://alloy.localhost` |
+| `logs-heartbeat`            | A line a minute in its own log, which an alert waits for   | Nowhere                                                                              |
 | `kafka`                     | The broker                                                 | `kafka:9092` in a container, `localhost:9094` from the laptop                        |
 | `kafka-setup`               | A job that adds Kafka's topics, users and rules, and ends  | Nowhere                                                                              |
 | `lgtm`                      | The local Grafana, with its stores                         | `http://grafana.localhost`                                                           |
@@ -40,14 +41,15 @@ So production costs about $37 to $38 a month, all of it in AWS. The prices are A
 
 The deploy target `platform` runs `stack/compose.yaml` with `stack/compose.production.yaml` on every merge to `main` here.
 
-| Piece          | What it is                                                                  |
-| -------------- | --------------------------------------------------------------------------- |
-| `traefik`      | The ingress. It receives each request from the tunnel's connector           |
-| `docker-proxy` | The filtered door to Docker                                                 |
-| `alloy`        | The telemetry agent. It sends everything to Grafana Cloud                   |
-| `kafka`        | The broker                                                                  |
-| `kafka-setup`  | The job that adds Kafka's topics, users and rules, in every deploy          |
-| `cloudflared`  | The tunnel's connector. It opens the tunnel from inside, so no port is open |
+| Piece            | What it is                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `traefik`        | The ingress. It receives each request from the tunnel's connector                                             |
+| `docker-proxy`   | The filtered door to Docker                                                                                   |
+| `alloy`          | The telemetry agent. It sends everything to Grafana Cloud                                                     |
+| `logs-heartbeat` | A line a minute in its own log. "Container logs stopped" fires when none reaches Grafana Cloud for 10 minutes |
+| `kafka`          | The broker                                                                                                    |
+| `kafka-setup`    | The job that adds Kafka's topics, users and rules, in every deploy                                            |
+| `cloudflared`    | The tunnel's connector. It opens the tunnel from inside, so no port is open                                   |
 
 ### The products
 

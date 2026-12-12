@@ -32,12 +32,13 @@ function flags(service: Service | undefined): string[] {
 }
 
 describe('the shared services', () => {
-  it("are six on the laptop and five in production, the four that run everywhere among them, beside Kafka's job", () => {
+  it("are seven on the laptop and six in production, the five that run everywhere among them, beside Kafka's job", () => {
     expect(Object.keys(laptop.services).sort()).toEqual([
       'alloy',
       'docker-proxy',
       'kafka',
       'lgtm',
+      'logs-heartbeat',
       'mailpit',
       'traefik',
     ]);
@@ -46,6 +47,7 @@ describe('the shared services', () => {
       'docker-proxy',
       'kafka',
       'kafka-setup',
+      'logs-heartbeat',
       'traefik',
     ]);
     expect(Object.keys(production.services).sort()).toEqual([
@@ -54,6 +56,7 @@ describe('the shared services', () => {
       'docker-proxy',
       'kafka',
       'kafka-setup',
+      'logs-heartbeat',
       'traefik',
     ]);
   });
@@ -380,6 +383,40 @@ describe('the telemetry agent', () => {
       'source_labels = ["__meta_docker_container_label_com_docker_compose_service"]'
     );
     expect(config).toContain('target_label  = "service_name"');
+  });
+});
+
+describe('the heartbeat of the logs', () => {
+  const heartbeat = laptop.services['logs-heartbeat'];
+  const script = heartbeat?.entrypoint?.[2] ?? '';
+
+  it('writes one line a minute to its own log, which the agent reads like the log of every container', () => {
+    expect(heartbeat?.entrypoint?.slice(0, 2)).toEqual(['sh', '-c']);
+    expect(script).toContain(`echo '{"level":"info","msg":"heartbeat"}'`);
+    expect(script).toContain('sleep 60');
+  });
+
+  it('sits on the network whose containers the agent reads, and on no other', () => {
+    expect(Object.keys(heartbeat?.networks ?? {})).toEqual(['zigordev']);
+  });
+
+  it('runs on the image of the agent, so a host that runs the agent downloads nothing for it', () => {
+    expect(heartbeat?.image).toBe(laptop.services.alloy?.image);
+  });
+
+  it('is healthy only while its last line is less than 2 minutes old', () => {
+    expect(script).toContain('touch /tmp/beat');
+    expect(heartbeat?.tmpfs).toEqual(['/tmp']);
+    expect(heartbeat?.healthcheck?.test).toEqual([
+      'CMD',
+      'sh',
+      '-c',
+      'find /tmp/beat -mmin -2 | grep -q beat',
+    ]);
+  });
+
+  it('is the same on the laptop and in production', () => {
+    expect(production.services['logs-heartbeat']).toEqual(heartbeat);
   });
 });
 
