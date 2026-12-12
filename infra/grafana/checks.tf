@@ -16,8 +16,16 @@ resource "grafana_synthetic_monitoring_check" "health" {
 
   settings {
     http {
-      method          = "GET"
-      fail_if_not_ssl = true
+      method                          = "GET"
+      fail_if_not_ssl                 = true
+      fail_if_body_not_matches_regexp = ["\"service\":\"${each.value.answeredBy}\""]
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", try(each.value.answeredBy, "")))
+      error_message = "${each.key} is live in infra/products.json, so its \"answeredBy\" names the app that answers its /health, such as \"${each.key}-web\"."
     }
   }
 }

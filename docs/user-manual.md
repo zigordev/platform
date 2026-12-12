@@ -66,7 +66,7 @@ An app that sends its requests' numbers the standard way, which `@zigordev/otel`
 
 An app that sends and reads events through `@zigordev/events` gets two more, from the numbers that package reports, with no setup either: "Messages are stuck", when it has had messages waiting for 15 minutes and handled none, and "A message reached a dead-letter topic", when it set a message aside. The row Messages of the App dashboard shows both.
 
-An app that runs jobs through pg-boss gets "Jobs are waiting", when a queue has had jobs ready to start for 15 minutes. A live product gets "An app cannot be reached from outside", when its outside check has failed from every place for 5 minutes.
+An app that runs jobs through pg-boss gets "Jobs are waiting", when a queue has had jobs ready to start for 15 minutes. A live product gets "An app cannot be reached from outside", when its outside check has failed from every place for 5 minutes: no answer, an error, or an answer from another app.
 
 The Platform dashboard shows the machine, the ingress, who is reporting, the backups, the Kafka broker, the notifications service's emails and pushes, and the outside checks. Five more alerts watch the platform itself: the host filling up, telemetry going silent, a backup or a restore test that is too old, and the Kafka broker not answering. Three watch what the notifications service delivers for every app: "An email failed for good", "The mail server cannot be reached" and "A push failed for good". The last never fires for a phone that went away, which the app forgets by itself. Grafana Cloud alone has one more, "A free limit is near", because it reads Grafana Cloud's own numbers.
 

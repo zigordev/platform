@@ -1,7 +1,8 @@
 {
   "playground": {
     "description": "A product that is live in this test",
-    "live": true
+    "live": true,
+    "answeredBy": "playground-web"
   },
   "later": {
     "description": "A product that is not live yet",
