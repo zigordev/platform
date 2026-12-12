@@ -55,6 +55,12 @@ export interface Alert {
   readonly datasource?: string;
 }
 
+function question(alert: Alert): Record<string, unknown> {
+  return alert.datasource === lokiUid
+    ? { refId: 'A', expr: alert.expr, queryType: 'instant' }
+    : { refId: 'A', expr: alert.expr, instant: true };
+}
+
 export function alertManifest(alert: Alert): Manifest {
   return new resource.ManifestBuilder()
     .apiVersion('rules.alerting.grafana.app/v1beta1')
@@ -77,7 +83,7 @@ export function alertManifest(alert: Alert): Manifest {
         A: {
           datasourceUID: alert.datasource ?? prometheusUid,
           relativeTimeRange: { from: alert.lookBack, to: '0s' },
-          model: { refId: 'A', expr: alert.expr, instant: true },
+          model: question(alert),
         },
         B: {
           source: true,

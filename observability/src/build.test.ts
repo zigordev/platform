@@ -11,6 +11,7 @@ const expected = [
   'alert-app-cannot-be-reached-from-outside.json',
   'alert-app-is-slow.json',
   'alert-backup-is-too-old.json',
+  'alert-container-logs-stopped.json',
   'alert-email-failed-for-good.json',
   'alert-host-is-filling-up.json',
   'alert-jobs-are-waiting.json',
@@ -44,7 +45,7 @@ afterEach(() => {
 });
 
 describe('the files that gcx pushes', () => {
-  it('are one folder, three dashboards and fourteen alert rules', () => {
+  it('are one folder, three dashboards and fifteen alert rules', () => {
     expect(Object.keys(manifests()).sort()).toEqual(expected);
   });
 
@@ -123,7 +124,7 @@ describe('the build script', () => {
     const cloudTarget = join(folder, 'cloud');
     expect(attempt([target, cloudTarget])).toEqual({
       code: 0,
-      out: `observability: wrote 18 files to ${target}, and 2 for Grafana Cloud only to ${cloudTarget}\n`,
+      out: `observability: wrote 19 files to ${target}, and 2 for Grafana Cloud only to ${cloudTarget}\n`,
       err: '',
     });
     expect(readdirSync(target).sort()).toEqual(expected);
@@ -149,7 +150,7 @@ describe('the build script', () => {
       encoding: 'utf8',
     });
     expect(output).toBe(
-      `observability: wrote 18 files to ${target}, and 2 for Grafana Cloud only to ${cloudTarget}\n`
+      `observability: wrote 19 files to ${target}, and 2 for Grafana Cloud only to ${cloudTarget}\n`
     );
     expect(readdirSync(target).sort()).toEqual(expected);
     expect(readdirSync(cloudTarget).sort()).toEqual(expectedCloud);

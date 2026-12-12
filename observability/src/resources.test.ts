@@ -76,13 +76,26 @@ describe.each(alerts)('the file of the alert $uid', (alert) => {
     expect(spec.for).toBe(alert.for);
   });
 
-  it('asks the metrics one question, and fires while that question has an answer', () => {
-    expect(Object.keys(spec.expressions)).toEqual(['A', 'B']);
-    expect(spec.expressions.A).toEqual({
-      datasourceUID: 'prometheus',
-      relativeTimeRange: { from: '10m', to: '0s' },
-      model: { refId: 'A', expr: alert.expr, instant: true },
+  if (alert.datasource === 'loki') {
+    it('asks the logs one question, for the moment of the check, because Loki answers a query without a type as a series over time', () => {
+      expect(spec.expressions.A).toEqual({
+        datasourceUID: 'loki',
+        relativeTimeRange: { from: '10m', to: '0s' },
+        model: { refId: 'A', expr: alert.expr, queryType: 'instant' },
+      });
     });
+  } else {
+    it('asks the metrics one question, for the moment of the check', () => {
+      expect(spec.expressions.A).toEqual({
+        datasourceUID: 'prometheus',
+        relativeTimeRange: { from: '10m', to: '0s' },
+        model: { refId: 'A', expr: alert.expr, instant: true },
+      });
+    });
+  }
+
+  it('fires while that question has an answer above 0', () => {
+    expect(Object.keys(spec.expressions)).toEqual(['A', 'B']);
     expect(spec.expressions.B).toEqual({
       source: true,
       model: {

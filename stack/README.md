@@ -4,25 +4,26 @@ The shared services of the zigordev platform for a laptop: the ingress, the tele
 
 ## What it is
 
-Six containers that every product on the laptop shares, and on the laptop the notifications service with its database. Four of them run in production too, from the same file.
+Seven containers that every product on the laptop shares, and on the laptop the notifications service with its database. Five of them run in production too, from the same file.
 
-| Service                     | Image                         | What it does                                                                                                                                                                              | Runs                                    |
-| --------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `traefik`                   | Traefik 3.7                   | The ingress. It sends each address to its container, from the labels that the container carries                                                                                           | Everywhere                              |
-| `docker-proxy`              | wollomatic/socket-proxy 1.14  | A filtered door to Docker. It lets the ingress and the agent read which containers exist, and nothing else                                                                                | Everywhere                              |
-| `alloy`                     | Grafana Alloy 1.22            | The telemetry agent. It receives traces and metrics from every app, reads every container's log lines and the machine's own numbers, and forwards all of it                               | Everywhere                              |
-| `kafka`                     | Apache Kafka 4.4              | The broker for events between services: one node that is broker and controller at once. Every client signs in with SCRAM-SHA-512 as a user of its own, and may do only what a rule allows | Everywhere                              |
-| `kafka-setup`               | Apache Kafka 4.4              | Not a service but a job: it adds Kafka's topics, users and rules from the list `KAFKA_SETUP`, and ends. It never deletes anything                                                         | Everywhere, after the broker is healthy |
-| `lgtm`                      | grafana/otel-lgtm 0.41        | The local Grafana, with its stores for logs, traces and metrics in the same container                                                                                                     | Laptop only                             |
-| `mailpit`                   | Mailpit 1.34                  | The mail catcher. It receives every email an app sends on the laptop, and shows it on a page                                                                                              | Laptop only                             |
-| `gcx`                       | Grafana gcx 1.8               | Not a service but a job: it pushes the dashboards and the alert rules to the local Grafana, and ends                                                                                      | Laptop only, on each `up`               |
-| `notifications-api`         | notifications, its tag `main` | The email and push service of every product. It reads each app's requests from Kafka, sends the email to Mailpit, and sends push through Firebase when the laptop holds the test key      | Laptop only, started last by `up`       |
-| `notifications-api-migrate` | notifications, its tag `main` | Not a service but a job: it sets up notifications' database, and ends                                                                                                                     | Laptop only, before the service         |
-| `notifications-postgres`    | PostgreSQL 18                 | notifications' own database, on a network of its own                                                                                                                                      | Laptop only                             |
+| Service                     | Image                                 | What it does                                                                                                                                                                              | Runs                                    |
+| --------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `traefik`                   | Traefik 3.7                           | The ingress. It sends each address to its container, from the labels that the container carries                                                                                           | Everywhere                              |
+| `docker-proxy`              | wollomatic/socket-proxy 1.14          | A filtered door to Docker. It lets the ingress and the agent read which containers exist, and nothing else                                                                                | Everywhere                              |
+| `alloy`                     | Grafana Alloy 1.22                    | The telemetry agent. It receives traces and metrics from every app, reads every container's log lines and the machine's own numbers, and forwards all of it                               | Everywhere                              |
+| `logs-heartbeat`            | Grafana Alloy 1.22, the agent's image | Writes one line a minute to its own log. The alert "Container logs stopped" fires when none of its lines has reached Grafana for 10 minutes                                               | Everywhere                              |
+| `kafka`                     | Apache Kafka 4.4                      | The broker for events between services: one node that is broker and controller at once. Every client signs in with SCRAM-SHA-512 as a user of its own, and may do only what a rule allows | Everywhere                              |
+| `kafka-setup`               | Apache Kafka 4.4                      | Not a service but a job: it adds Kafka's topics, users and rules from the list `KAFKA_SETUP`, and ends. It never deletes anything                                                         | Everywhere, after the broker is healthy |
+| `lgtm`                      | grafana/otel-lgtm 0.41                | The local Grafana, with its stores for logs, traces and metrics in the same container                                                                                                     | Laptop only                             |
+| `mailpit`                   | Mailpit 1.34                          | The mail catcher. It receives every email an app sends on the laptop, and shows it on a page                                                                                              | Laptop only                             |
+| `gcx`                       | Grafana gcx 1.8                       | Not a service but a job: it pushes the dashboards and the alert rules to the local Grafana, and ends                                                                                      | Laptop only, on each `up`               |
+| `notifications-api`         | notifications, its tag `main`         | The email and push service of every product. It reads each app's requests from Kafka, sends the email to Mailpit, and sends push through Firebase when the laptop holds the test key      | Laptop only, started last by `up`       |
+| `notifications-api-migrate` | notifications, its tag `main`         | Not a service but a job: it sets up notifications' database, and ends                                                                                                                     | Laptop only, before the service         |
+| `notifications-postgres`    | PostgreSQL 18                         | notifications' own database, on a network of its own                                                                                                                                      | Laptop only                             |
 
 | File                 | What it holds                                                                                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.yaml`       | The four services that run everywhere, with the agent's config inside, and Kafka's job with its list of topics, users and rules                                                       |
+| `compose.yaml`       | The five services that run everywhere, with the agent's config inside, and Kafka's job with its list of topics, users and rules                                                       |
 | `compose.local.yaml` | What only the laptop has: the two other services, notifications with its job and its database, the local addresses, the published ports, the settings and Kafka's throwaway passwords |
 | `observability/`     | The dashboards and the alert rules as files, which `pnpm build` writes from the code in the repo's `observability/` folder                                                            |
 | `bin/` and `src/`    | The command `zigordev-stack`, which starts and stops them                                                                                                                             |
@@ -48,7 +49,7 @@ flowchart LR
 
 Every product needs an ingress, somewhere to send its telemetry and somewhere to send its mail. Without this package each product would bring its own, and two products could not run side by side on one laptop: both would want port 80, and their logs would land in two places.
 
-Because the same four services run in production from the same file, a route or a log line that works on the laptop works there too. What differs is a short list of settings, and it is written down below.
+Because the same five services run in production from the same file, a route or a log line that works on the laptop works there too. What differs is a short list of settings, and it is written down below.
 
 Without the Docker proxy, the ingress and the agent would hold Docker's socket itself, which is the right to start any container with any privilege. A flaw in either would then be a flaw in the whole machine.
 
@@ -84,6 +85,8 @@ The ingress routes only to a container that asked for it and whose health check 
 
 The agent reads the log lines of every container on the two networks, through the proxy, and of no other container on the machine. When a line is JSON and carries a `traceId`, the agent stores that id beside the line. In Grafana the line then has a link named Trace, which opens the whole request, and a trace lists its own log lines. It looks for new containers every 5 seconds, so a job that runs for a few seconds is not missed.
 
+The service `logs-heartbeat` proves that this works. It writes one line a minute to its own log, and its line travels the same way as every other container's. The alert "Container logs stopped" fires when none of its lines has reached Grafana for 10 minutes. On 2026-12-12, no container's line reached Grafana for almost two hours while the agent kept running, and no alert said so. [Record 0042](../docs/adr/0042-a-heartbeat-line-proves-that-container-logs-reach-grafana.md) says why the heartbeat watches for this.
+
 ### What the agent reports by itself
 
 | What                                                             | From                                                           | Kept                                                                   |
@@ -98,14 +101,14 @@ The check of the broker only opens a connection. Alloy's own Kafka exporter woul
 
 ### Dashboards and alert rules
 
-`zigordev-stack up` ends by pushing eighteen files to the local Grafana, with gcx: one folder, three dashboards and fourteen alert rules. A second push changes nothing.
+`zigordev-stack up` ends by pushing nineteen files to the local Grafana, with gcx: one folder, three dashboards and fifteen alert rules. A second push changes nothing.
 
 | In Grafana                              | What it shows                                                                                                                                                                                                                                       |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dashboards, folder `zigordev`, App      | One app, picked from a list: whether it reports, its version, its requests, the share that fail, its response times, its events, its errors, and its messages waiting and set aside                                                                 |
 | Dashboards, folder `zigordev`, Platform | The machine's processor, memory and disks, the requests at the ingress, who is reporting, how old each product's newest dump and last good restore test are, and whether the Kafka broker answers                                                   |
 | Dashboards, folder `zigordev`, Measures | The plan's ten targets for the platform, each as a number that is green while it holds. On the laptop the two live ones show no data, because only the host makes backups. [Measure the ten targets](../docs/measures.md) says how each is measured |
-| Alerting, fourteen rules                | [The runbooks](../docs/runbooks/README.md) list them. On the laptop they show in Grafana and notify nobody                                                                                                                                          |
+| Alerting, fifteen rules                 | [The runbooks](../docs/runbooks/README.md) list them. On the laptop they show in Grafana and notify nobody                                                                                                                                          |
 
 A new app needs no entry anywhere. It appears in the list of the App dashboard with its first request, and every rule covers it.
 

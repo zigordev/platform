@@ -25,6 +25,7 @@ export interface Service {
   readonly mem_limit?: string;
   readonly cpus?: number;
   readonly container_name?: string;
+  readonly entrypoint?: readonly string[] | null;
   readonly command?: readonly string[] | null;
   readonly environment?: Readonly<Record<string, string>>;
   readonly labels?: Readonly<Record<string, string>>;
