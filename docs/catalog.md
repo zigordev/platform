@@ -115,7 +115,7 @@ The domain's registration is not in the code.
 | The alert rules               | Fourteen that every Grafana gets, and "A free limit is near", which only Grafana Cloud gets          | `observability/` |
 | The contact points and policy | Send every alert to the owner's phone through IRM, loud or quiet by its `severity`, and by email     | `infra/grafana`  |
 | IRM's integrations            | Turn each alert into a push to the owner's phone, an important one from `wake`                       | `infra/grafana`  |
-| The outside checks            | Ask each live product's `/health` every 5 minutes, from Frankfurt and London                         | `infra/grafana`  |
+| The outside checks            | Ask each live product's `/health` every 5 minutes from Frankfurt and London, and expect its own app  | `infra/grafana`  |
 
 ## In GitHub
 

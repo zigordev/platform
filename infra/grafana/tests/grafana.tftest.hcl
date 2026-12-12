@@ -177,4 +177,21 @@ run "a_live_product_is_checked_every_5_minutes_from_two_places" {
     condition     = one(one(grafana_synthetic_monitoring_check.health["playground"].settings).http).fail_if_not_ssl
     error_message = "A product that answers without TLS fails its check."
   }
+
+  assert {
+    condition     = one(one(grafana_synthetic_monitoring_check.health["playground"].settings).http).fail_if_body_not_matches_regexp == toset(["\"service\":\"playground-web\""])
+    error_message = "The check fails unless the answer names the app in answeredBy, so another app that answers 200 at the address fails it."
+  }
+}
+
+run "a_live_product_names_the_app_that_answers_it" {
+  command = plan
+
+  variables {
+    products_file = "tests/live-product-without-app.json"
+  }
+
+  expect_failures = [
+    grafana_synthetic_monitoring_check.health,
+  ]
 }

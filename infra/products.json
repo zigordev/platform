@@ -2,6 +2,7 @@
   "playground": {
     "description": "The test app of step 3.9: the whole product template, public",
     "live": true,
+    "answeredBy": "playground-web",
     "deploy": {
       "repo": "playground",
       "repoId": 1470249518
@@ -10,6 +11,7 @@
   "notifications": {
     "description": "The email service of every product: only its health check and API docs answer here",
     "live": true,
+    "answeredBy": "notifications-api",
     "deploy": {
       "repo": "notifications",
       "repoId": 1471637788
