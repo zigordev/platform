@@ -10,7 +10,7 @@ import {
   slowestAllowed,
 } from './alerts.ts';
 import { appPanels, freeLimits, platformPanels, usagePanels } from './dashboards.ts';
-import { severities } from './resources.ts';
+import { lokiUid, severities } from './resources.ts';
 
 const runbookFolder = fileURLToPath(new URL('../../docs/runbooks/', import.meta.url));
 const outsideChecks = fileURLToPath(new URL('../../infra/grafana/checks.tf', import.meta.url));
@@ -27,7 +27,7 @@ function alert(uid: string) {
 }
 
 describe('the alerts', () => {
-  it('are fourteen, each with a name of its own', () => {
+  it('are fifteen, each with a name of its own', () => {
     expect(alerts.map((one) => one.uid)).toEqual([
       'app-answers-with-errors',
       'app-is-slow',
@@ -35,6 +35,7 @@ describe('the alerts', () => {
       'backup-is-too-old',
       'restore-test-is-too-old',
       'telemetry-went-silent',
+      'container-logs-stopped',
       'kafka-broker-is-down',
       'messages-are-stuck',
       'message-reached-dead-letter-topic',
@@ -201,6 +202,31 @@ describe('telemetry that went silent', () => {
   });
 });
 
+describe('container logs that stopped', () => {
+  const one = alert('container-logs-stopped');
+  const compose = readFileSync(new URL('../../stack/compose.yaml', import.meta.url), 'utf8');
+
+  it('means no line of the heartbeat service reached the logs for 10 minutes, and fires at once', () => {
+    expect(one.datasource).toBe(lokiUid);
+    expect(one.expr).toBe('absent_over_time({service_name="logs-heartbeat"}[10m])');
+    expect(one.for).toBe('0s');
+  });
+
+  it('reads the service that the shared services run on the laptop and on the host', () => {
+    expect(compose).toContain('\n  logs-heartbeat:\n');
+  });
+
+  it('arrives as a quiet push, because the outside check wakes the owner when visitors are affected', () => {
+    expect(one.wakes).toBe(false);
+    expect(alert('app-cannot-be-reached-from-outside').wakes).toBe(true);
+  });
+
+  it('opens the panel that shows the log lines of every service', () => {
+    expect(one.dashboard).toBe('platform');
+    expect(one.panel).toBe(platformPanels.linesByService);
+  });
+});
+
 describe('a Kafka broker that is down', () => {
   const one = alert('kafka-broker-is-down');
 
@@ -328,7 +354,7 @@ describe('a free limit that is near', () => {
   it("reads Grafana Cloud's usage numbers, which only Grafana Cloud has, and its dashboard is only there too", () => {
     expect(one.datasource).toBe('grafanacloud-usage');
     expect(one.dashboard).toBe('usage');
-    expect(alerts.some((other) => other.datasource !== undefined)).toBe(false);
+    expect(alerts.some((other) => other.datasource === one.datasource)).toBe(false);
   });
 
   it('means more than 80% of any free limit is in use, as the plan says, and names the limit', () => {

@@ -317,6 +317,34 @@ services:
         condition: service_healthy
     networks: [zigordev, docker]
 
+  logs-heartbeat:
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    entrypoint:
+      - sh
+      - -c
+      - while true; do echo '{"level":"info","msg":"heartbeat"}'; touch /tmp/beat; sleep 60; done
+    user: "65534:65534"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 5s
+    restart: unless-stopped
+    mem_limit: 16m
+    cpus: 0.05
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test:
+        - CMD
+        - sh
+        - -c
+        - find /tmp/beat -mmin -2 | grep -q beat
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [zigordev]
+
   kafka:
     image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
     command:

@@ -9,7 +9,7 @@ import {
   platformPanels,
   usagePanels,
 } from './dashboards.ts';
-import { type Alert, usageUid } from './resources.ts';
+import { type Alert, lokiUid, usageUid } from './resources.ts';
 
 const apps = 'service_name!="traefik"';
 const requests = 'http_server_request_duration_seconds_count';
@@ -101,6 +101,20 @@ export const alerts: readonly Alert[] = [
     runbook: 'telemetry-went-silent.md',
     dashboard: 'platform',
     panel: platformPanels.agent,
+  },
+  {
+    uid: 'container-logs-stopped',
+    title: 'Container logs stopped',
+    summary:
+      "No line of the heartbeat service has reached the logs for 10 minutes, so the other containers' log lines are likely not arriving either",
+    expr: 'absent_over_time({service_name="logs-heartbeat"}[10m])',
+    lookBack: '10m',
+    for: '0s',
+    wakes: false,
+    runbook: 'container-logs-stopped.md',
+    dashboard: 'platform',
+    panel: platformPanels.linesByService,
+    datasource: lokiUid,
   },
   {
     uid: 'kafka-broker-is-down',
