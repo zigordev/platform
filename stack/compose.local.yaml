@@ -57,7 +57,7 @@ services:
       KAFKA_PASSWORD_TEMPLATE_API: local-only-template-api
 
   lgtm:
-    image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
+    image: grafana/otel-lgtm:0.43.0@sha256:6e5adca86c16a083ab3b0b64a2b023e0edf2ab4aafd2135482fabc2e0e443de2
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -81,7 +81,7 @@ services:
     networks: [zigordev]
 
   mailpit:
-    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
     user: "1000:1000"
     init: true
     read_only: true
@@ -202,7 +202,7 @@ services:
     networks: [zigordev, notifications]
 
   notifications-postgres:
-    image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    image: postgres:18.7-alpine3.24@sha256:ac1095d3d8f13389d89c7e136adc59e9052b550bb5be1cd5f32348e81502a35a
     profiles: [notifications]
     restart: unless-stopped
     init: true

@@ -3,10 +3,10 @@ packages:
   - stack
 
 catalog:
-  "@biomejs/biome": 2.6.10
+  "@biomejs/biome": 2.6.11
   "@commitlint/cli": 21.3.0
   "@grafana/grafana-foundation-sdk": 0.0.22
-  "@types/node": 26.6.11
+  "@types/node": 26.6.12
   "@vitest/coverage-v8": 5.1.2
   "@zigordev/dev": 1.63.4
   lefthook: 2.3.2
