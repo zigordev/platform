@@ -1,21 +1,21 @@
 # Measure the ten targets
 
-The plan sets ten targets for the platform. The dashboard Measures in Grafana, folder `zigordev`, shows each one as a number: green while it holds, and red when it does not. Two of them read the platform's numbers live. Six show their last measurement, under the date it was taken. Two wait for the step of the plan that measures them, and say so.
+The plan sets ten targets for the platform. The dashboard Measures in Grafana, folder `zigordev`, shows each one as a number: green while it holds, and red when it does not. Two of them read the platform's numbers live. Seven show their last measurement, under the date it was taken. One waits for CV, the first product made after the platform is finished, and says so.
 
 This page says how each target is measured, and how to take a recorded one again. The numbers live in `observability/src/measures.ts`. To record a new measurement, change the target's `value` and `on` there, and its `how` when the numbers in it changed. The dashboard reaches Grafana Cloud with the next push, which waits for the owner's approval.
 
-| #   | Target                                                                                                              | On the dashboard          | Read                   |
-| --- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------- |
-| 1   | A merge reaches production in under 10 minutes                                                                      | Merge to production       | Recorded               |
-| 2   | The full check on the laptop takes under 10 minutes                                                                 | Laptop check              | Recorded               |
-| 3   | A deploy needs no step by hand                                                                                      | Deploy steps by hand      | Recorded               |
-| 4   | A failed deploy rolls back by itself, with no failed request                                                        | Rollback: failed requests | Recorded               |
-| 5   | A new product runs on the laptop within 1 hour of starting from the template, with no change to toolkit or platform | Template to new product   | When step 7.3 makes CV |
-| 6   | At most 1 hour of data is lost in the worst case                                                                    | Worst data loss, 7 days   | Live                   |
-| 7   | The host is rebuilt from nothing, with every app running, within 1 hour                                             | Host rebuild              | Recorded               |
-| 8   | The newest backup is restored and checked every month                                                               | Restore test age          | Live                   |
-| 9   | Every rule names the check that enforces it                                                                         | Rules without a check     | Recorded               |
-| 10  | The monthly bill stays within the budget for the size of the platform                                               | Last month's AWS bill     | Recorded               |
+| #   | Target                                                                                                              | On the dashboard          | Read            |
+| --- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------------- |
+| 1   | A merge reaches production in under 10 minutes                                                                      | Merge to production       | Recorded        |
+| 2   | The full check on the laptop takes under 10 minutes                                                                 | Laptop check              | Recorded        |
+| 3   | A deploy needs no step by hand                                                                                      | Deploy steps by hand      | Recorded        |
+| 4   | A failed deploy rolls back by itself, with no failed request                                                        | Rollback: failed requests | Recorded        |
+| 5   | A new product runs on the laptop within 1 hour of starting from the template, with no change to toolkit or platform | Template to new product   | When CV is made |
+| 6   | At most 1 hour of data is lost in the worst case                                                                    | Worst data loss, 7 days   | Live            |
+| 7   | The host is rebuilt from nothing, with every app running, within 1 hour                                             | Host rebuild              | Recorded        |
+| 8   | The newest backup is restored and checked every month                                                               | Restore test age          | Live            |
+| 9   | Every rule names the check that enforces it                                                                         | Rules without a check     | Recorded        |
+| 10  | The monthly bill stays within the budget for the size of the platform                                               | Last month's AWS bill     | Recorded        |
 
 Take a recorded one again when what it measures changes, and at least once a month. Each section below says how.
 
@@ -23,7 +23,9 @@ Take a recorded one again when what it measures changes, and at least once a mon
 
 The median time from a merge to the end of its deploy, over a product's last 20 deploys. The panel shows playground, the product made of the whole template, because a new product will look like it.
 
-On 2026-12-10 playground's median was 817 s, 13.6 minutes, and 9 of its 20 deploys took under 10 minutes. The notifications service's median was 4.6 minutes, and 17 of its 20 took under 10. So the target does not hold for a product with a web app yet. Over playground's last 8 deploys, the wait before a run's first job started took 0 to 11 minutes, the checks 2 to 5, the images 1 to 2, and the deploy 2 to 8, so the wait is the part to work on first.
+On 2026-12-15 playground's median was 562 s, 9.4 minutes, and 13 of its last 20 deploys, from 2026-12-09 to 2026-12-14, took under 10 minutes. The notifications service's median was 4.4 minutes, and 17 of its 20 took under 10. So the target holds.
+
+On 2026-12-10 it did not hold for playground: its median was 817 s, 13.6 minutes, and 9 of its 20 deploys took under 10 minutes. Over its last 8 deploys then, the wait before a run's first job started took 0 to 11 minutes, the checks 2 to 5, the images 1 to 2, and the deploy 2 to 8. The deploys over 10 minutes were all Renovate's updates merging one after another: the runs on `main` share one group, so each waits for the one before. Since toolkit's record 0077 of 2026-12-10, Renovate brings patch and minor updates once a week, in one pull request, so fewer runs wait.
 
 To take it again, run this for each product, with its name in place of `playground`:
 
@@ -67,7 +69,7 @@ To take it again, run the drill in the [rollback runbook](runbooks/rollback.md).
 
 ## 5. Template to new product
 
-The time from starting a new product from the template to the product running on the laptop, with no change to toolkit or platform. Nobody has measured it yet. Step 7.3 measures it when the CV product is made with the skill `new-product`. Until then the panel says `Measured in step 7.3`.
+The time from starting a new product from the template to the product running on the laptop, with no change to toolkit or platform. Nobody has measured it yet. It is measured when CV, the first product after the platform is finished, is made with the skill `new-product`. That copy takes the place of step 7.3 of the plan, which the owner removed on 2026-12-14. Until then the panel says `Measured when CV is made`.
 
 ## 6. Worst data loss, 7 days
 
