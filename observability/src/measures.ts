@@ -33,7 +33,7 @@ export interface Measured {
 
 export interface Later {
   readonly kind: 'later';
-  readonly step: string;
+  readonly when: string;
   readonly how: string;
 }
 
@@ -60,9 +60,9 @@ export const targets: readonly Target[] = [
     redFrom: 10 * 60,
     reading: {
       kind: 'measured',
-      value: 817,
-      on: '2026-12-10',
-      how: 'The median time from a merge to the end of its deploy, over the last 20 deploys of playground, from 2026-12-02 to 2026-12-10. 9 of the 20 took under 10 minutes. The notifications service took 4.6 minutes, and 17 of its 20 took under 10.',
+      value: 562,
+      on: '2026-12-15',
+      how: 'The median time from a merge to the end of its deploy, over the last 20 deploys of playground, from 2026-12-09 to 2026-12-14. 13 of the 20 took under 10 minutes. The notifications service took 4.4 minutes, and 17 of its 20 took under 10.',
     },
   },
   {
@@ -112,8 +112,8 @@ export const targets: readonly Target[] = [
     redFrom: 60 * 60,
     reading: {
       kind: 'later',
-      step: '7.3',
-      how: 'Step 7.3 measures it, when the CV product is made from the template.',
+      when: 'when CV is made',
+      how: 'It is measured when CV, the first product after the platform is finished, is made from the template with the skill new-product.',
     },
   },
   {
@@ -209,7 +209,7 @@ function panel(target: Target): Panel {
     ...(target.decimals === undefined ? {} : { decimals: target.decimals }),
     redFrom: target.redFrom,
     ...(query === undefined ? {} : { query }),
-    noValue: reading.kind === 'later' ? `Measured in step ${reading.step}` : 'No data',
+    noValue: reading.kind === 'later' ? `Measured ${reading.when}` : 'No data',
   });
 }
 

@@ -132,13 +132,13 @@ describe('the measures dashboard', () => {
     }
   });
 
-  it('names the step that measures a target nobody has measured yet, and does not paint it green', () => {
+  it('says when a target nobody has measured yet is measured, and does not paint it green', () => {
     const later = readings('later');
-    expect(later.map((target) => target.reading.step)).toEqual(['7.3']);
+    expect(later.map((target) => target.panel)).toEqual([measurePanels.newProduct]);
     for (const target of later) {
       const panel = panelOf(target.panel);
       expect(panel.targets ?? []).toEqual([]);
-      expect(panel.fieldConfig?.defaults?.noValue).toBe(`Measured in step ${target.reading.step}`);
+      expect(panel.fieldConfig?.defaults?.noValue).toBe(`Measured ${target.reading.when}`);
       expect((panel.options as { colorMode?: string }).colorMode).toBe('none');
     }
   });
