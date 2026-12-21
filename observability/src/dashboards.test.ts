@@ -201,7 +201,6 @@ describe('the platform dashboard', () => {
       'Backups',
       'Kafka',
       'Email',
-      'Push',
       'From outside',
     ]);
   });
@@ -212,12 +211,6 @@ describe('the platform dashboard', () => {
     );
     expect(question(platform, platformPanels.mailServerAnswers)).toBe(
       'max by (service_name) (notifications_provider_up)'
-    );
-  });
-
-  it('shows the pushes that ended, by app and outcome, from the numbers of the notifications service', () => {
-    expect(question(platform, platformPanels.pushesEnded)).toBe(
-      'sum by (producer, outcome) (increase(notifications_push_deliveries_total[$__rate_interval]))'
     );
   });
 

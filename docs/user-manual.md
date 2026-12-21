@@ -22,7 +22,7 @@ Everything else comes from here, with no line of setup in the product:
 | Its logs, traces and metrics in Grafana | One agent collects them from every container the same way                     | Yes                                             |
 | A place that catches its email          | The mail catcher takes whatever is sent to it on the laptop                   | Yes                                             |
 | Its dashboard                           | The dashboard asks the data which apps exist                                  | Yes                                             |
-| The standard alerts                     | Each rule covers every app at once                                            | Yes, fifteen                                    |
+| The standard alerts                     | Each rule covers every app at once                                            | Yes, fourteen                                   |
 | Its backups                             | The backup job finds a database by a label in the product's compose file      | Yes, every hour, and a restore test every month |
 
 ## Being served on the laptop
@@ -68,7 +68,7 @@ An app that sends and reads events through `@zigordev/events` gets two more, fro
 
 An app that runs jobs through pg-boss gets "Jobs are waiting", when a queue has had jobs ready to start for 15 minutes. A live product gets "An app cannot be reached from outside", when its outside check has failed from every place for 5 minutes: no answer, an error, or an answer from another app.
 
-The Platform dashboard shows the machine, the ingress, who is reporting, the backups, the Kafka broker, the notifications service's emails and pushes, and the outside checks. Five more alerts watch the platform itself: the host filling up, telemetry going silent, a backup or a restore test that is too old, and the Kafka broker not answering. Three watch what the notifications service delivers for every app: "An email failed for good", "The mail server cannot be reached" and "A push failed for good". The last never fires for a phone that went away, which the app forgets by itself. Grafana Cloud alone has one more, "A free limit is near", because it reads Grafana Cloud's own numbers.
+The Platform dashboard shows the machine, the ingress, who is reporting, the backups, the Kafka broker, the notifications service's emails and the outside checks. Six more alerts watch the platform itself: the host filling up, telemetry going silent, container logs that stopped, a backup or a restore test that is too old, and the Kafka broker not answering. Two watch what the notifications service delivers for every app: "An email failed for good" and "The mail server cannot be reached". Grafana Cloud alone has one more, "A free limit is near", because it reads Grafana Cloud's own numbers.
 
 Each alert links [its runbook](runbooks/README.md), and opens the panel that shows the problem. In production each alert reaches the owner's phone and email. Six sound even when the phone is on silent: an app that cannot be reached from outside or answers with errors, a backup that is too old, the host filling up, the Kafka broker down and telemetry gone silent. On the laptop the rules run and notify nobody.
 
