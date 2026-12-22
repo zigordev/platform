@@ -500,6 +500,16 @@ services:
         allow playground-api Read topic notifications.outcomes.playground-api
         allow playground-api Write topic notifications.outcomes.playground-api.dead-letter
         allow playground-api Read group playground-api. prefixed
+        topic notifications.requests.cv-api 1
+        topic notifications.requests.cv-api.dead-letter 1
+        topic notifications.outcomes.cv-api 1
+        topic notifications.outcomes.cv-api.dead-letter 1
+        allow notifications-api Write topic notifications.requests.cv-api.dead-letter
+        user cv-api
+        allow cv-api Write topic notifications.requests.cv-api
+        allow cv-api Read topic notifications.outcomes.cv-api
+        allow cv-api Write topic notifications.outcomes.cv-api.dead-letter
+        allow cv-api Read group cv-api. prefixed
     tmpfs:
       - /tmp
       - /opt/kafka/logs:uid=1000,gid=1000
