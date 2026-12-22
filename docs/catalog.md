@@ -123,7 +123,7 @@ The domain's registration is not in the code.
 
 | Piece                              | What it does                                                                                                      |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| The repos                          | `toolkit`, `platform`, `playground` and `notifications`, all public                                               |
+| The repos                          | `toolkit`, `platform`, `playground`, `notifications` and `cv`, all public                                         |
 | The ruleset on `main`, and merging | Nothing reaches `main` but a squashed pull request whose `check` passed                                           |
 | The environments                   | `production` in each deploy target's repo, `release` for npm, and `infrastructure` here, where the owner approves |
 | The pipeline                       | toolkit's workflows, which each repo calls: the check, the images, the deploy and the release                     |
