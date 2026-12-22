@@ -32,6 +32,10 @@ locals {
       description = "The email service of every zigordev product, and its client package"
       deploys     = true
     }
+    cv = {
+      description = "The CV, a web app with its API, made from the product template"
+      deploys     = false
+    }
   }
 
   required_check = {
