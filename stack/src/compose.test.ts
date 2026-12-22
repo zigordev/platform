@@ -659,7 +659,7 @@ describe("the job that sets up Kafka's topics, users and rules", () => {
     const lines = String(job?.environment?.KAFKA_SETUP ?? '')
       .split('\n')
       .filter((line) => line !== '');
-    expect(lines.slice(9)).toEqual([
+    expect(lines.slice(9, 19)).toEqual([
       'topic notifications.requests.playground-api 1',
       'topic notifications.requests.playground-api.dead-letter 1',
       'topic notifications.outcomes.playground-api 1',
@@ -670,6 +670,24 @@ describe("the job that sets up Kafka's topics, users and rules", () => {
       'allow playground-api Read topic notifications.outcomes.playground-api',
       'allow playground-api Write topic notifications.outcomes.playground-api.dead-letter',
       'allow playground-api Read group playground-api. prefixed',
+    ]);
+  });
+
+  it("gives every broker the CV API's four topics, its user and its rules, because the CV goes to production", () => {
+    const lines = String(job?.environment?.KAFKA_SETUP ?? '')
+      .split('\n')
+      .filter((line) => line !== '');
+    expect(lines.slice(19)).toEqual([
+      'topic notifications.requests.cv-api 1',
+      'topic notifications.requests.cv-api.dead-letter 1',
+      'topic notifications.outcomes.cv-api 1',
+      'topic notifications.outcomes.cv-api.dead-letter 1',
+      'allow notifications-api Write topic notifications.requests.cv-api.dead-letter',
+      'user cv-api',
+      'allow cv-api Write topic notifications.requests.cv-api',
+      'allow cv-api Read topic notifications.outcomes.cv-api',
+      'allow cv-api Write topic notifications.outcomes.cv-api.dead-letter',
+      'allow cv-api Read group cv-api. prefixed',
     ]);
   });
 
@@ -685,6 +703,11 @@ describe("the job that sets up Kafka's topics, users and rules", () => {
       'KAFKA_PASSWORD_PLAYGROUND_API: ${KAFKA_PASSWORD_PLAYGROUND_API}'
     );
     expect(secretLines).toContain('KAFKA_PASSWORD_PLAYGROUND_API=/playground/KAFKA_PASSWORD');
+  });
+
+  it("reads the CV API's password in production from the CV's own parameter, so it lives once", () => {
+    expect(productionText).toContain('KAFKA_PASSWORD_CV_API: ${KAFKA_PASSWORD_CV_API}');
+    expect(secretLines).toContain('KAFKA_PASSWORD_CV_API=/cv/KAFKA_PASSWORD');
   });
 
   it("names in .env.production.example only secrets, each empty or one product's Kafka password", () => {
@@ -705,6 +728,7 @@ describe("the job that sets up Kafka's topics, users and rules", () => {
       'allow template-api Write topic notifications.outcomes.template-api.dead-letter',
       'allow template-api Read group template-api. prefixed',
     ]);
+    expect(settings.KAFKA_PASSWORD_CV_API).toBe('local-only-cv-api');
     expect(settings.KAFKA_PASSWORD_NOTIFICATIONS_API).toBe('local-only-notifications-api');
     expect(settings.KAFKA_PASSWORD_PLAYGROUND_API).toBe('local-only-playground-api');
     expect(settings.KAFKA_PASSWORD_TEMPLATE_API).toBe('local-only-template-api');
