@@ -11,7 +11,7 @@ catalog:
   "@zigordev/dev": 1.63.4
   lefthook: 2.3.2
   markdownlint-cli2: 0.24.2
-  semantic-release: 25.0.9
+  semantic-release: 26.0.1
   typescript: 7.0.2
   vitest: 5.1.2
 
