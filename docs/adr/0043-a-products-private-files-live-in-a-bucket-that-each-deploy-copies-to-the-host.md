@@ -1,6 +1,6 @@
 # 0043. A product's private files live in a bucket that each deploy copies to the host
 
-- Status: accepted
+- Status: proposed
 - Date: 2026-12-23
 - Supersedes: none
 
@@ -23,6 +23,7 @@ The host already reads each product's secrets from Parameter Store at every depl
 
 - A product keeps a file out of git and out of its images with one line in its compose files, `./files:/files:ro`, and `"files": true` in its entry. The CV is the first, from step 23 of its plan. No other product changes.
 - Taking a file down takes two steps: delete it from the bucket, then deploy again. With no old versions, a deleted file is gone, so the owner keeps the original.
+- Nothing caps a file's size. Only the owner uploads, and the photo stays under 20 KB, but a very large upload would fill the data disk at the next deploy, before the deploy's check of its free space.
 - A deploy of such a product depends on S3 as it depends on Parameter Store. When S3 does not answer, the deploy changes nothing, and the files on the host stay as they were.
 - The host's user data grows by about 1,100 of its 21,848 characters, to about 17,830. So this change rebuilds the host once, as [record 0009](0009-the-host-is-built-at-its-first-boot-and-rebuilt-on-a-change.md) says, and the playground, notifications and Kafka start again cold.
 - What AWS counts, at its prices for Ireland read on 2026-12-23: $0.023 per GB-month stored, $0.005 per 1,000 lists and $0.0004 per 1,000 downloads. Data from S3 to the host in the same region costs nothing. A photo of 20 KB, at 100 deploys a month, costs well under a cent.
@@ -37,4 +38,4 @@ The host already reads each product's secrets from Parameter Store at every depl
 - **The host may read the whole bucket.** Simpler, but the host could read every product's files, needed or not. `"files": true` limits the right to the products that use it.
 - **Old versions, or a key of its own as the backups have.** Old versions would keep a photo that the owner took down. A key of its own costs $1 a month, and the photo is on the site for anyone to see anyway.
 
-The owner chose the bucket on 2026-12-12, in the CV's plan, agreed the whole plan on 2026-12-14, and started this step on 2026-12-23.
+The owner chose the bucket on 2026-12-12, as answer B in the CV's plan, agreed the whole plan on 2026-12-14, and started this step on 2026-12-23.
