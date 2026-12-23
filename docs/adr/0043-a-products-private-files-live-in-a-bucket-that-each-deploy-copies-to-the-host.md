@@ -1,6 +1,6 @@
 # 0043. A product's private files live in a bucket that each deploy copies to the host
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-23
 - Supersedes: none
 
@@ -38,4 +38,4 @@ The host already reads each product's secrets from Parameter Store at every depl
 - **The host may read the whole bucket.** Simpler, but the host could read every product's files, needed or not. `"files": true` limits the right to the products that use it.
 - **Old versions, or a key of its own as the backups have.** Old versions would keep a photo that the owner took down. A key of its own costs $1 a month, and the photo is on the site for anyone to see anyway.
 
-The owner chose the bucket on 2026-12-12, as answer B in the CV's plan, agreed the whole plan on 2026-12-14, and started this step on 2026-12-23.
+The owner chose the bucket on 2026-12-12, as answer B in the CV's plan, agreed the whole plan on 2026-12-14, started this step on 2026-12-23, and gave this pull request its merge word the same day.
