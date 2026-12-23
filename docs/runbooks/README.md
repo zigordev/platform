@@ -42,6 +42,14 @@ A drill runs a repair once on purpose, so its steps are known and tried before t
 | A secret is replaced, and its service takes the new value | [Secret rotation](secret-rotation.md)         | 2026-12-11, passed on notifications' mail password, with no failed request |
 | A product's database is brought back from a dump          | [Restore from backup](restore-from-backup.md) | 2026-12-11, passed on notifications: down 26 s, no row lost                |
 
+## Procedures
+
+A procedure is work done by hand on purpose, in an order that matters, such as taking a product off the platform. Its page holds the order, the scripts, and what each run removed.
+
+| Procedure                              | Page                                    | Last run                                                                   |
+| -------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------- |
+| A product leaves the platform for good | [Retire a product](retire-a-product.md) | 2026-12-23, the playground: the host and its broker hold nothing of it now |
+
 ## How a runbook is written
 
 - Its file name is the alert's name in the code, which is also the last part of the alert's link.

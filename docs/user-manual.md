@@ -10,6 +10,7 @@
 | A Kafka broker, with a user for each app | A product | `stack/`             | Yes                                                      |
 | A private file, such as a photo          | A product | `infra/deploy`       | Yes, for a product whose entry says `"files": true`      |
 | A runbook for every alert                | The owner | `docs/runbooks/`     | Yes, for every one                                       |
+| A way to retire a product for good       | The owner | `docs/runbooks/`     | Yes: [Retire a product](runbooks/retire-a-product.md)    |
 
 ## What a product does not have to do
 
