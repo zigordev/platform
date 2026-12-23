@@ -36,7 +36,7 @@ This is the drill of step 7.1. It takes about 20 minutes, and each of its two me
 
 1. Pick a live product with a database, whose record holds a version before: one that has deployed at least twice. Open its `/health` and note `version`.
 2. Look at the product's last run on `main`. It has to be green, so that the drill's red run is the only red one.
-3. In a pull request, point the deploy job's `health-url` in the product's `.github/workflows/ci.yml` at another product's `/health`, such as `https://playground.zigordev.com/health`. That address names another commit, so the check can never pass. Change nothing else, so the version that serves for two minutes works like the one before.
+3. In a pull request, point the deploy job's `health-url` in the product's `.github/workflows/ci.yml` at another product's `/health`, such as `https://notifications.zigordev.com/health`. That address names another commit, so the check can never pass. Change nothing else, so the version that serves for two minutes works like the one before.
 4. Start a probe on the laptop. It asks the product's own `/health` once a second for an hour, and writes the time, the answer's code, its `status` and its `version`:
 
    ```bash

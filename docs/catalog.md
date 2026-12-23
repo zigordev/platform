@@ -55,11 +55,10 @@ The deploy target `platform` runs `stack/compose.yaml` with `stack/compose.produ
 
 Each product deploys itself on every merge to its own `main`, as the deploy target of its name in `infra/products.json`.
 
-| Product         | Containers                                                                                  | Reached at                                                                |
-| --------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `playground`    | `playground-web`, `playground-api`, the job `playground-api-migrate`, `playground-postgres` | `https://playground.zigordev.com`                                         |
-| `notifications` | `notifications-api`, the job `notifications-api-migrate`, `notifications-postgres`          | `https://notifications.zigordev.com`, only for `/health` and its API docs |
-| `cv`            | `cv-web`, `cv-api`, the job `cv-api-migrate`, `cv-postgres`                                 | `https://cv.zigordev.com`, from its first deploy                          |
+| Product         | Containers                                                                         | Reached at                                                                |
+| --------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `notifications` | `notifications-api`, the job `notifications-api-migrate`, `notifications-postgres` | `https://notifications.zigordev.com`, only for `/health` and its API docs |
+| `cv`            | `cv-web`, `cv-api`, the job `cv-api-migrate`, `cv-postgres`                        | `https://cv.zigordev.com`, from its first deploy                          |
 
 ### The host's own jobs
 
@@ -124,7 +123,7 @@ The domain's registration is not in the code.
 
 | Piece                              | What it does                                                                                                      |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| The repos                          | `toolkit`, `platform`, `playground`, `notifications` and `cv`, all public                                         |
+| The repos                          | `toolkit`, `platform`, `notifications` and `cv`, all public                                                       |
 | The ruleset on `main`, and merging | Nothing reaches `main` but a squashed pull request whose `check` passed                                           |
 | The environments                   | `production` in each deploy target's repo, `release` for npm, and `infrastructure` here, where the owner approves |
 | The pipeline                       | toolkit's workflows, which each repo calls: the check, the images, the deploy and the release                     |
