@@ -8,6 +8,7 @@
 | A dashboard, and the standard alerts     | A product | `observability/`     | Yes, on the laptop and in Grafana Cloud. Fourteen alerts |
 | A place to run in production             | A product | `infra/` and `host/` | Yes, the host of phase 3                                 |
 | A Kafka broker, with a user for each app | A product | `stack/`             | Yes                                                      |
+| A private file, such as a photo          | A product | `infra/deploy`       | Yes, for a product whose entry says `"files": true`      |
 | A runbook for every alert                | The owner | `docs/runbooks/`     | Yes, for every one                                       |
 
 ## What a product does not have to do
@@ -53,6 +54,21 @@ An app sends and reads events through `@zigordev/events`, which signs in to the 
 | `KAFKA_PASSWORD` | The throwaway password that `stack/compose.local.yaml` gives that user | The same                   |
 
 Where an app's password lives in production is decided with the first app that needs one, the notifications service.
+
+## Keeping a file out of git
+
+A file that must not be public, such as the owner's photo on the CV, stays out of git and out of the product's images. In production it lives in the private bucket of product files, and each deploy copies it into the folder `files` beside the product's compose files. The product binds that folder read-only in its `compose.production.yaml`, and reads the file from there:
+
+```yaml
+services:
+  cv-web:
+    volumes:
+      - ./files:/files:ro
+    environment:
+      PHOTO_FILE: /files/photo.webp
+```
+
+The product's entry in `infra/products.json` says `"files": true`, which lets the host read the product's own path in the bucket. The owner uploads the file, and the product's next deploy brings it. [A product's files](cloud-first-deploy.md#a-products-files) has the commands. On the laptop there is no bucket, so the app has to work without the file, as the CV does with a neutral stand-in.
 
 ## The dashboard and the alerts
 

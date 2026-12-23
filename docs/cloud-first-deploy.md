@@ -414,11 +414,13 @@ sequenceDiagram
   participant SSM as AWS Systems Manager
   participant Host as The host
   participant Store as Parameter Store
+  participant Files as The bucket of product files
   Run->>Run: Verify each image's build record
   Run->>SSM: Send the target's command, with the commit and the verified digests
   SSM->>Host: Run platform-deploy
   Host->>Host: Fetch main, check the commit, read its compose files
   Host->>Store: Read the target's secrets
+  Host->>Files: Copy the product's files, when its compose files bind them
   Host->>Host: Pull by digest, start, migrate, roll out
   Host->>Store: Record the version
   Host-->>Run: One line with the result
@@ -434,6 +436,7 @@ sequenceDiagram
 | The environment | `production`                | In the target's repo. `infra/github` makes it, and only `main` may run in it                                                                                                                                                                                                                                                                                                                                                        |
 | The secrets     | `/<target>/<NAME>`          | One for each name in the target's `.env.production.example`, stored by the owner, and the deploy reads only those. For a product, the host's role may read the product's whole path, `/<product>/*`. For the shared services it may read only their names: eight in `/platform`, never the rest of it, and each app's Kafka password at the app's own path, which a line names as `KAFKA_PASSWORD_<USER>=/<product>/KAFKA_PASSWORD` |
 | The record      | `/platform/deploy/<target>` | The version that runs, its verified images, and the version before. Only the host writes it. [Record 0020](adr/0020-the-host-records-each-deployed-version-in-parameter-store.md) says why                                                                                                                                                                                                                                          |
+| The files       | `<product>/<file>`          | Only for a product whose entry says `"files": true`: files that stay out of git and out of the images, such as the CV's photo, in the private bucket `zigordev-platform-product-files`. The owner uploads them, the deploy copies them beside the compose files, and the host may list and read only that path. [Record 0043](adr/0043-a-products-private-files-live-in-a-bucket-that-each-deploy-copies-to-the-host.md) says why   |
 
 ### What the host does
 
@@ -443,6 +446,8 @@ A deploy that reaches a new host during its first-boot setup waits until the set
 - The commit is not older than the version that runs. An older one is skipped as overtaken.
 - Every secret that `.env.production.example` names exists.
 - Each image of ours came with a verified digest, and every other image is pinned by its digest. [Record 0021](adr/0021-outside-images-are-pinned-by-their-digest.md) says why.
+
+When a product's compose files bind its `files` folder, the folder beside them, it then fills that folder from the product's path in the bucket of product files. It lists the path, downloads each file, checks each file's size against the list, and removes a file that the bucket no longer holds. The output names each file and its size. A list that fails or a file that arrives short refuses the deploy with `unreachable`, and a name other than letters, digits, dots, dashes and underscores refuses it with `bad-input`, before anything changes. A rollback and the bring-back at boot fill the folder again the same way, and once a deploy has passed, only the release that runs keeps its files. [Record 0043](adr/0043-a-products-private-files-live-in-a-bucket-that-each-deploy-copies-to-the-host.md) says why.
 
 Then it pulls our images by their digests and tags them with the commit on the host, so compose runs exactly what was verified. It fills in the compose files once, with the version and the secrets, into one file under `/run` that only root can read. Every later step runs that file, so no tool's own variables can change what runs, and the file goes when the deploy ends. It starts the data stores and runs each job, labelled `com.zigordev.job`, once. It rolls out each service that Traefik routes, labelled `traefik.enable: "true"`, with docker-rollout: the new container starts beside the old one, and the old one drains and stops once the new one is healthy. When a step fails, the host puts the version before back. It records the new version only after every step has passed.
 
@@ -510,8 +515,23 @@ The template meets this, and its contract test holds it:
 - `restart: unless-stopped` on every long-running service, because the host restarts at night for updates. A job keeps `restart: "no"`.
 - A service that Traefik routes has no `container_name` and no `ports`. Its health check fails while `/tmp/drain` exists, `/tmp` is writable, and its label `docker-rollout.pre-stop-hook` drains it.
 - `.env.production.example` beside `compose.yaml` names every secret, with no value.
+- A file that must stay out of git and out of the images, such as the CV's photo, is bound read-only from the folder `files` beside the compose files, as `./files:/files:ro`, and the product's entry in `infra/products.json` says `"files": true`. The next part says how the file gets there.
 
 The host names the compose project after the target, whatever `name:` says.
+
+### A product's files
+
+A product's private files live in the bucket `zigordev-platform-product-files`, under the product's name, as `<product>/<file>`. A file's name holds only letters, digits, dots, dashes and underscores, starts with a letter or a digit, and sits in no folder below the product's. The bucket blocks every kind of public access, encrypts with S3's own keys and keeps no old versions, so a deleted file is gone for good: keep the original elsewhere.
+
+The owner changes them from the laptop, signed in with `aws sso login --profile platform-ops`:
+
+| To                                      | Run                                                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Add or replace a file                   | `aws s3 cp photo.webp s3://zigordev-platform-product-files/cv/photo.webp --profile platform-ops --region eu-west-1` |
+| See what the bucket holds for a product | `aws s3 ls s3://zigordev-platform-product-files/cv/ --profile platform-ops --region eu-west-1`                      |
+| Take a file down                        | `aws s3 rm s3://zigordev-platform-product-files/cv/photo.webp --profile platform-ops --region eu-west-1`            |
+
+A change reaches the host at the product's next deploy: the next merge to its `main`, or its last deploy job run again, which waits for the owner's yes. That deploy's output names each file it copied, with its size in bytes, and each file it took off.
 
 ### Rollback, and a new host
 
@@ -527,19 +547,22 @@ The deploy workflow asks the public address which version answers. On a wrong an
 | `aws ssm get-parameter-history --profile platform-ops --region eu-west-1 --name /platform/deploy/platform --query 'Parameters[].Value'`   | Every version recorded                                                     |
 | `aws ssm list-commands --profile platform-ops --region eu-west-1 --filters key=DocumentName,value=platform-deploy-platform --max-items 5` | The last five deploys and their states                                     |
 | `sudo journalctl -u platform-redeploy.service`                                                                                            | On the host: what the last boot brought back                               |
+| `sudo ls -l /var/lib/platform/deploy/cv/releases/<commit>/files`                                                                          | On the host: the files that a version of the CV serves                     |
 | `ls -t /var/lib/platform/deploy/platform/releases`                                                                                        | On the host: the compose files of the last versions, one folder per commit |
 
 ### A new deploy target
 
 1. The owner says yes to the product and to its repo.
 2. The repo joins `local.repos` in `infra/github/locals.tf` with `deploys = true`, which gives it the environment `production`.
-3. Its entry in `infra/products.json` gains `"deploy": { "repo": "<repo>", "repoId": <number> }`. `gh api repos/zigordev/<repo> --jq .id` prints the number. The apply makes the command and the role.
+3. Its entry in `infra/products.json` gains `"deploy": { "repo": "<repo>", "repoId": <number> }`. `gh api repos/zigordev/<repo> --jq .id` prints the number. The apply makes the command and the role. A product with files of its own also says `"files": true`, which lets the host read them.
 4. The owner sets the secret `AWS_ACCOUNT_ID` in the new repo, and stores each secret of its `.env.production.example` under `/<product>/<NAME>`.
 5. The repo's pipeline calls the deploy workflow of `toolkit`.
 
 ### What deploys cost
 
 Nothing. AWS's pricing page of 2026-11-24 says that Systems Manager's commands on EC2 and standard parameters come at no additional charge.
+
+The bucket of product files costs what it stores and what it is asked. At AWS's prices for Ireland, read on 2026-12-23, that is $0.023 per GB-month, $0.005 per 1,000 lists and $0.0004 per 1,000 downloads, and nothing for the data that reaches the host in the same region. A photo of 20 KB, listed and downloaded by 100 deploys a month, costs well under a cent.
 
 ## Backups
 

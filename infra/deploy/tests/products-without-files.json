@@ -1,0 +1,10 @@
+{
+  "shop": {
+    "description": "A product with a repo and no files",
+    "live": true,
+    "deploy": {
+      "repo": "shop",
+      "repoId": 42
+    }
+  }
+}

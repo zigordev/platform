@@ -203,6 +203,99 @@ run "the_host_reads_only_what_each_target_names_and_keeps_the_records" {
   }
 }
 
+run "the_files_bucket_is_private_encrypted_and_keeps_no_old_versions" {
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket.files.bucket == "zigordev-platform-product-files" && aws_s3_bucket.files.force_destroy == false
+    error_message = "The bucket's name holds no account number, and the code never empties it."
+  }
+
+  assert {
+    condition = alltrue([
+      aws_s3_bucket_public_access_block.files.block_public_acls,
+      aws_s3_bucket_public_access_block.files.block_public_policy,
+      aws_s3_bucket_public_access_block.files.ignore_public_acls,
+      aws_s3_bucket_public_access_block.files.restrict_public_buckets,
+    ])
+    error_message = "The bucket must block every kind of public access."
+  }
+
+  assert {
+    condition     = one(aws_s3_bucket_ownership_controls.files.rule).object_ownership == "BucketOwnerEnforced"
+    error_message = "The account owns every file, so no ACL can open one."
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_s3_bucket_server_side_encryption_configuration.files.rule :
+      one(rule.apply_server_side_encryption_by_default).sse_algorithm
+    ]) == "AES256"
+    error_message = "S3 encrypts every file with its own keys."
+  }
+
+  assert {
+    condition     = one(aws_s3_bucket_versioning.files.versioning_configuration).status == "Disabled"
+    error_message = "The bucket keeps no old versions, so a file deleted there is gone."
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_s3_bucket_lifecycle_configuration.files.rule : one(rule.abort_incomplete_multipart_upload).days_after_initiation
+      if rule.id == "abort-incomplete-uploads"
+    ]) == 1
+    error_message = "An upload that never finished is removed a day later."
+  }
+
+  assert {
+    condition = jsondecode(aws_s3_bucket_policy.files.policy).Statement[0].Condition == {
+      Bool = { "aws:SecureTransport" = "false" }
+    }
+    error_message = "A request without TLS must be refused."
+  }
+}
+
+run "the_host_reads_the_files_of_a_product_only_when_its_entry_says_so" {
+  command = plan
+
+  variables {
+    products_file = "tests/products.json"
+  }
+
+  assert {
+    condition     = nonsensitive(jsondecode(aws_iam_role_policy.host.policy)).Statement[3].Action == "s3:ListBucket" && nonsensitive(jsondecode(aws_iam_role_policy.host.policy)).Statement[3].Resource == "arn:aws:s3:::zigordev-platform-product-files"
+    error_message = "The host lists the bucket of the files."
+  }
+
+  assert {
+    condition     = nonsensitive(jsondecode(aws_iam_role_policy.host.policy)).Statement[3].Condition.StringLike["s3:prefix"] == ["shop/*"]
+    error_message = "It lists only the folder of a product that deploys and whose entry says files, never that of a product without a repo."
+  }
+
+  assert {
+    condition     = nonsensitive(jsondecode(aws_iam_role_policy.host.policy)).Statement[4].Action == "s3:GetObject" && nonsensitive(jsondecode(aws_iam_role_policy.host.policy)).Statement[4].Resource == ["arn:aws:s3:::zigordev-platform-product-files/shop/*"]
+    error_message = "It reads only that product's own files, and may write or delete none."
+  }
+
+  assert {
+    condition     = length(nonsensitive(jsondecode(aws_iam_role_policy.host.policy)).Statement) == 5
+    error_message = "The files add two statements and nothing else."
+  }
+}
+
+run "a_product_whose_entry_says_no_files_lets_the_host_read_none" {
+  command = plan
+
+  variables {
+    products_file = "tests/products-without-files.json"
+  }
+
+  assert {
+    condition     = length(nonsensitive(jsondecode(aws_iam_role_policy.host.policy)).Statement) == 3
+    error_message = "While no entry says files, the host may read no file of the bucket."
+  }
+}
+
 run "the_account_number_stays_out_of_the_plan" {
   command = plan
 
