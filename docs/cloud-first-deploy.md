@@ -493,13 +493,7 @@ An app's own Kafka user joins the list `KAFKA_SETUP` with its topics and rules. 
 aws ssm put-parameter --profile platform-ops --region eu-west-1 --type SecureString --name /notifications/KAFKA_PASSWORD --value "$(openssl rand -base64 48 | tr -d '/+=' | cut -c1-48)"
 ```
 
-And for the playground's API, which the product reads as `KAFKA_PASSWORD` too:
-
-```bash
-aws ssm put-parameter --profile platform-ops --region eu-west-1 --type SecureString --name /playground/KAFKA_PASSWORD --value "$(openssl rand -base64 48 | tr -d '/+=' | cut -c1-48)"
-```
-
-And for the CV's API, which reads it as `KAFKA_PASSWORD` as well:
+And for the CV's API, which the product reads as `KAFKA_PASSWORD`:
 
 ```bash
 aws ssm put-parameter --profile platform-ops --region eu-west-1 --type SecureString --name /cv/KAFKA_PASSWORD --value "$(openssl rand -base64 48 | tr -d '/+=' | cut -c1-48)"
