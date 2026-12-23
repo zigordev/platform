@@ -16,5 +16,14 @@
       "repo": "notifications",
       "repoId": 1471637788
     }
+  },
+  "cv": {
+    "description": "The owner's CV, a web app with its API: its photo comes from the bucket of product files",
+    "live": false,
+    "deploy": {
+      "repo": "cv",
+      "repoId": 1506890682
+    },
+    "files": true
   }
 }

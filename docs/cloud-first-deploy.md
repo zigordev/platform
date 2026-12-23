@@ -255,12 +255,12 @@ So the host costs $34.03 a month. As a t4g.small it cost $6.29 a month during th
 
 ### What it holds
 
-| Part                       | What it is                                                                                                                                                                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The tunnel `platform-host` | A connection that the host opens to Cloudflare, so visitors reach the host with no port open. Cloudflare holds its configuration: one route sends every `*.zigordev.com` name to Traefik at `http://traefik:8080`, and anything else gets a 404         |
-| One record per product     | `<product>.zigordev.com`, a proxied CNAME to the tunnel, made from the product list `infra/products.json`. It holds `playground`, the test app of step 3.9, and `notifications`, the email service, where only the health check and the API docs answer |
-| The mail records           | SPF `v=spf1 -all` names no sender, and DMARC `p=reject; sp=reject; adkim=s; aspf=s` asks every receiver to reject mail that claims the domain unless its DKIM or SPF domain is exactly `zigordev.com`. They stay so once SES sends: see [Email](#email) |
-| The HTTPS settings         | Always Use HTTPS, automatic HTTPS rewrites, and TLS 1.2 at least                                                                                                                                                                                        |
+| Part                       | What it is                                                                                                                                                                                                                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The tunnel `platform-host` | A connection that the host opens to Cloudflare, so visitors reach the host with no port open. Cloudflare holds its configuration: one route sends every `*.zigordev.com` name to Traefik at `http://traefik:8080`, and anything else gets a 404                               |
+| One record per product     | `<product>.zigordev.com`, a proxied CNAME to the tunnel, made from the product list `infra/products.json`. It holds `playground`, the test app of step 3.9, `notifications`, the email service, where only the health check and the API docs answer, and `cv`, the owner's CV |
+| The mail records           | SPF `v=spf1 -all` names no sender, and DMARC `p=reject; sp=reject; adkim=s; aspf=s` asks every receiver to reject mail that claims the domain unless its DKIM or SPF domain is exactly `zigordev.com`. They stay so once SES sends: see [Email](#email)                       |
+| The HTTPS settings         | Always Use HTTPS, automatic HTTPS rewrites, and TLS 1.2 at least                                                                                                                                                                                                              |
 
 ### The two tokens
 
