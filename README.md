@@ -117,5 +117,6 @@ pnpm local:up
 | Know how each of the plan's nine targets is measured         | [docs/measures.md](docs/measures.md)                                                             |
 | Use it from a product                                        | [docs/user-manual.md](docs/user-manual.md)                                                       |
 | Know what to do when an alert fires                          | [docs/runbooks/](docs/runbooks/README.md)                                                        |
+| Take a product off the platform for good                     | [docs/runbooks/retire-a-product.md](docs/runbooks/retire-a-product.md)                           |
 | Know why something was decided                               | [docs/adr/](docs/adr/README.md)                                                                  |
 | Understand the whole platform, and every tool in it          | [The handbook in toolkit](https://github.com/zigordev/toolkit/blob/main/docs/handbook/README.md) |
