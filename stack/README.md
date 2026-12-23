@@ -166,7 +166,7 @@ A web app's pages send what Grafana Faro measures in the browser, through toolki
 | The middleware `rum-path`          | Hands the request to the path `/collect`, where the receiver listens                                                                                                                                                                     |
 | Alloy's `faro.receiver "browsers"` | Listens on port 12347, takes at most 1 MiB a request, and limits each app to 50 requests a second, with bursts of up to 100. It never downloads a source map from an address that a page sends, so nobody can make the agent fetch a URL |
 
-The receiver sends the browser's lines to Loki and its traces to the same destination as the apps' own traces. Each line carries the labels `source="browser"`, `app_name`, such as `playground-web`, and `kind`: `log`, `exception`, `measurement` or `event`. So `{source="browser", app_name="playground-web"}` in Grafana's Explore shows one app's browser lines, apart from its server's. Its traces carry the app's name as their service, and continue in the API through the `traceparent` header.
+The receiver sends the browser's lines to Loki and its traces to the same destination as the apps' own traces. Each line carries the labels `source="browser"`, `app_name`, such as `cv-web`, and `kind`: `log`, `exception`, `measurement` or `event`. So `{source="browser", app_name="cv-web"}` in Grafana's Explore shows one app's browser lines, apart from its server's. Its traces carry the app's name as their service, and continue in the API through the `traceparent` header.
 
 Nothing personal leaves the browser: `@zigordev/rum` drops queries, users and console lines before it sends, as its README says. A product turns browser monitoring on by setting `RUM_URL` to `/rum` in its compose files, and the template does that once this route is in production.
 
@@ -201,9 +201,9 @@ KAFKA_SETUP: |
 
 On the laptop the job also needs `KAFKA_PASSWORD_NOTES_API`, a throwaway password in `compose.local.yaml`. The app reaches the broker with three settings, which `@zigordev/events` reads: `KAFKA_BROKERS: kafka:9092`, `KAFKA_USERNAME: notes-api` and `KAFKA_PASSWORD`, the same password. In production an app's password lives once, at its own `/<product>/KAFKA_PASSWORD` in Parameter Store. A line of `.env.production.example` names it, such as `KAFKA_PASSWORD_NOTIFICATIONS_API=/notifications/KAFKA_PASSWORD`, and the host's deploy reads it from there. [Record 0028](../docs/adr/0028-the-shared-services-read-each-apps-kafka-password-from-the-apps-own-parameter.md) says why.
 
-`KAFKA_SETUP` holds three users today. `notifications-api`, the notifications service, reads every app's requests and writes every app's answers, through three prefixed rules that never change when an app joins. `playground-api`, the playground's API, and `cv-api`, the CV's API, each write their email requests, read their answers in their own groups, and set a bad answer aside, through four rules of their own. On the laptop their passwords are `local-only-notifications-api`, `local-only-playground-api` and `local-only-cv-api`, and in production the playground's lives at `/playground/KAFKA_PASSWORD` and the CV's at `/cv/KAFKA_PASSWORD`.
+`KAFKA_SETUP` holds two users today. `notifications-api`, the notifications service, reads every app's requests and writes every app's answers, through three prefixed rules that never change when an app joins. `cv-api`, the CV's API, writes its email requests, reads its answers in its own groups, and sets a bad answer aside, through four rules of its own. On the laptop their passwords are `local-only-notifications-api` and `local-only-cv-api`, and in production the CV's lives at `/cv/KAFKA_PASSWORD`.
 
-`KAFKA_SETUP` also holds the four topics of every app that sends email, the template's, the playground's and the CV's too, and the service's right to set a bad request aside on each app's requests' dead-letter topic. The notifications service reads the requests topic of every app in its producer list, which ships in its image, wherever it runs. One missing topic stops it reading any, so every producer's topics exist on every broker.
+`KAFKA_SETUP` also holds the four topics of every app that sends email, the template's and the CV's too, and the service's right to set a bad request aside on each app's requests' dead-letter topic. The notifications service reads the requests topic of every app in its producer list, which ships in its image, wherever it runs. One missing topic stops it reading any, so every producer's topics exist on every broker.
 
 On the laptop the job reads a second list after `KAFKA_SETUP`: `KAFKA_SETUP_LAPTOP`, in `compose.local.yaml`, for users that only a laptop needs. Production never sets it. It holds one user today, `template-api`, the product template's API, which sends its emails through the notifications service and never deploys. Its topics are in `KAFKA_SETUP`, so in production nobody can write to them. Its throwaway password is `local-only-template-api`.
 
@@ -262,22 +262,22 @@ pnpm local:reset
 | `http://traefik.localhost` | Traefik's own pages: the routes it knows, and why one is missing      |
 | `http://alloy.localhost`   | Alloy's own pages: each part of its config, and whether it is healthy |
 
-The worked example is an app named `playground-api`, of a product named `playground`. This is everything its compose file needs for the platform to serve it:
+The worked example is an app named `cv-api`, of a product named `cv`. This is everything its compose file needs for the platform to serve it:
 
 ```yaml
 services:
-  playground-api:
-    image: ghcr.io/zigordev/playground-api:1f3a9c2
+  cv-api:
+    image: ghcr.io/zigordev/cv-api:1f3a9c2
     environment:
       PORT: "3000"
-      OTEL_SERVICE_NAME: playground-api
+      OTEL_SERVICE_NAME: cv-api
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
     healthcheck:
       test: [CMD, node, healthcheck.js]
     labels:
       traefik.enable: "true"
-      traefik.http.routers.playground-api.rule: Host(`playground.localhost`) && PathPrefix(`/api`)
-      traefik.http.services.playground-api.loadbalancer.server.port: "3000"
+      traefik.http.routers.cv-api.rule: Host(`cv.localhost`) && PathPrefix(`/api`)
+      traefik.http.services.cv-api.loadbalancer.server.port: "3000"
     networks: [zigordev]
 
 networks:
@@ -285,7 +285,7 @@ networks:
     external: true
 ```
 
-With the shared services running, `http://playground.localhost/api/…` reaches the app as soon as its health check passes. Its log lines show in Grafana under `playground-api`, and so do its traces and metrics.
+With the shared services running, `http://cv.localhost/api/…` reaches the app as soon as its health check passes. Its log lines show in Grafana under `cv-api`, and so do its traces and metrics.
 
 ### From another repo
 
