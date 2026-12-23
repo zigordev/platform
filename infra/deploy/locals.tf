@@ -26,6 +26,9 @@ locals {
   records   = "/platform/deploy"
   script    = "/usr/local/sbin/platform-deploy"
 
+  files_bucket = "zigordev-platform-product-files"
+  files_arn    = "arn:aws:s3:::${local.files_bucket}"
+
   account_id = sensitive(data.aws_caller_identity.current.account_id)
 
   products = jsondecode(file(coalesce(var.products_file, "${path.module}/../products.json")))
@@ -63,6 +66,10 @@ locals {
       } if can(product.deploy)
     },
   )
+
+  files_targets = sort([
+    for name, product in local.products : name if can(product.deploy) && try(product.files, false) == true
+  ])
 
   images_pattern = "^(ghcr\\.io/zigordev/[a-z0-9][a-z0-9-]*@sha256:[0-9a-f]{64}( ghcr\\.io/zigordev/[a-z0-9][a-z0-9-]*@sha256:[0-9a-f]{64})*)?$"
 }

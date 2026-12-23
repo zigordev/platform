@@ -1,7 +1,8 @@
 {
   "draft": {
     "description": "A product whose repo does not exist yet",
-    "live": false
+    "live": false,
+    "files": true
   },
   "shop": {
     "description": "A product with a repo",
@@ -9,6 +10,7 @@
     "deploy": {
       "repo": "shop",
       "repoId": 42
-    }
+    },
+    "files": true
   }
 }

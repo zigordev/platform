@@ -4,7 +4,7 @@ resource "aws_iam_role_policy" "host" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid    = "ReadTheSecretsOfEachTarget"
         Effect = "Allow"
@@ -27,6 +27,6 @@ resource "aws_iam_role_policy" "host" {
         Action   = "ssm:GetParametersByPath"
         Resource = "arn:aws:ssm:${local.region}:${local.account_id}:parameter${local.records}"
       },
-    ]
+    ], local.files_statements)
   })
 }

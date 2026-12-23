@@ -22,10 +22,27 @@ name=""
 names=""
 value=""
 path=""
+bucket=""
+prefix=""
+query=""
+source=""
+destination=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --region | --query | --output | --type) shift 2 ;;
-    --overwrite | --with-decryption | ssm) shift ;;
+    --region | --output | --type) shift 2 ;;
+    --overwrite | --with-decryption | --only-show-errors | ssm | s3api | s3) shift ;;
+    --query)
+      query="$2"
+      shift 2
+      ;;
+    --bucket)
+      bucket="$2"
+      shift 2
+      ;;
+    --prefix)
+      prefix="$2"
+      shift 2
+      ;;
     --name)
       name="$2"
       shift 2
@@ -45,8 +62,16 @@ while [ $# -gt 0 ]; do
         shift
       done
       ;;
-    get-parameter | get-parameters | put-parameter | get-parameters-by-path)
+    get-parameter | get-parameters | put-parameter | get-parameters-by-path | list-objects-v2 | cp)
       op="$1"
+      shift
+      ;;
+    s3://*)
+      source="${1#s3://}"
+      shift
+      ;;
+    -)
+      destination="-"
       shift
       ;;
     *)
@@ -91,6 +116,36 @@ case "$op" in
       done
     fi
     jq -n --argjson list "$list" '{Parameters: $list}'
+    ;;
+  list-objects-v2)
+    if [ -f "$FAKE_DIR/fail/s3-list" ]; then
+      exit 254
+    fi
+    if [ -f "$FAKE_DIR/fail/s3-silent" ]; then
+      exit 0
+    fi
+    if [ "$query" != 'Contents || `[]`' ]; then
+      echo "unexpected query $query" >&2
+      exit 64
+    fi
+    list="[]"
+    if [ -d "$FAKE_S3/$bucket/$prefix" ]; then
+      while IFS= read -r file; do
+        list="$(jq -c --arg key "${file#"$FAKE_S3/$bucket/"}" --argjson size "$(($(wc -c < "$file")))" \
+          '. + [{Key: $key, Size: $size}]' <<< "$list")"
+      done < <(find "$FAKE_S3/$bucket/$prefix" -type f | sort)
+    fi
+    printf '%s\n' "$list"
+    ;;
+  cp)
+    if [ "$destination" != "-" ] || [ ! -f "$FAKE_S3/$source" ]; then
+      exit 254
+    fi
+    if [ -f "$FAKE_DIR/fail/s3-short" ]; then
+      head -c 3 "$FAKE_S3/$source"
+    else
+      cat "$FAKE_S3/$source"
+    fi
     ;;
   *)
     echo "unexpected command" >&2

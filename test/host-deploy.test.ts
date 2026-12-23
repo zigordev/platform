@@ -1,11 +1,13 @@
 import { spawn, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,6 +40,7 @@ const ours = `${api} ${web}`;
 const postgres = `postgres:18.7-alpine3.24@${digest('c')}`;
 const secret = 'key-that-must-never-show';
 const unknown = '0'.repeat(40);
+const filesBucket = 'zigordev-platform-product-files';
 
 let work: string;
 let revision = 0;
@@ -79,7 +82,14 @@ function configure(sha: string, config: unknown): void {
   writeFileSync(join(work, 'fake', 'config', `${sha}.json`), JSON.stringify(config));
 }
 
-function product(sha: string, options: { web?: boolean; postgres?: string } = {}): void {
+function filesOf(sha: string): string {
+  return join(work, 'state', 'playground', 'releases', sha, 'files');
+}
+
+function product(
+  sha: string,
+  options: { web?: boolean; postgres?: string; files?: boolean } = {}
+): void {
   const services: Record<string, unknown> = {
     'playground-postgres': {
       image: options.postgres ?? postgres,
@@ -98,15 +108,29 @@ function product(sha: string, options: { web?: boolean; postgres?: string } = {}
     services['playground-web'] = {
       image: `ghcr.io/zigordev/playground-web:${sha}`,
       labels: { 'traefik.enable': 'true' },
+      ...(options.files === true
+        ? { volumes: [{ type: 'bind', source: filesOf(sha), target: '/files', read_only: true }] }
+        : {}),
     };
   }
   configure(sha, { name: 'playground', services });
 }
 
-function release(): string {
+function release(options: { files?: boolean } = {}): string {
   const sha = commit('playground', '.', ['PLAYGROUND_API_KEYS', 'POSTGRES_PASSWORD']);
-  product(sha);
+  product(sha, options);
   return sha;
+}
+
+function upload(key: string, body: string): void {
+  const file = join(work, 's3', filesBucket, key);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, body);
+}
+
+function awsCalls(): string[] {
+  const file = join(work, 'fake', 'aws-calls');
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
 }
 
 function parameter(name: string, value: string): void {
@@ -195,6 +219,7 @@ function environment(extra: Record<string, string>): NodeJS.ProcessEnv {
     PLATFORM_IMAGE_STORE: join(work, 'image-store'),
     FAKE_DIR: join(work, 'fake'),
     FAKE_AWS: join(work, 'aws'),
+    FAKE_S3: join(work, 's3'),
     FAKE_SECRET_NAME: 'PLAYGROUND_API_KEYS',
     PLATFORM_SETUP_MARKER: join(work, 'setup-done'),
     ...extra,
@@ -986,6 +1011,186 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     expect(result.code).not.toBe(0);
     expect(result.last).toBe(
       `platform-deploy: result=failed reason=unexpected target=playground commit=${first}`
+    );
+  });
+});
+
+describe('the files of a product', { timeout: 30_000 }, () => {
+  it('fills the folder a product mounts from its own path in the bucket, and names each file with its size', () => {
+    upload('playground/photo.webp', 'webp-bytes');
+    const first = release({ files: true });
+    const result = deploy(first);
+    expect(result.last).toBe(
+      `platform-deploy: result=deployed target=playground commit=${first} previous=none`
+    );
+    expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
+    expect(statSync(join(filesOf(first), 'photo.webp')).mode & 0o777).toBe(0o644);
+    expect(statSync(filesOf(first)).mode & 0o777).toBe(0o755);
+    expect(readdirSync(join(work, 'state', 'playground', 'releases', first))).not.toContain(
+      '.files-incoming'
+    );
+    expect(result.lines).toContain('Fetched the files of playground: photo.webp (10 bytes)');
+    expect(awsCalls()).toContain(
+      `aws --region eu-west-1 s3api list-objects-v2 --bucket ${filesBucket} --prefix playground/ --query Contents || \`[]\` --output json`
+    );
+  });
+
+  it('keeps the files only in the release that runs, once a deploy has passed', () => {
+    upload('playground/photo.webp', 'webp-bytes');
+    const first = release({ files: true });
+    deploy(first);
+    const second = release({ files: true });
+    expect(deploy(second).last).toMatch(/result=deployed/);
+    expect(readFileSync(join(filesOf(second), 'photo.webp'), 'utf8')).toBe('webp-bytes');
+    expect(existsSync(filesOf(first))).toBe(false);
+    expect(existsSync(join(work, 'state', 'playground', 'releases', first, '.complete'))).toBe(
+      true
+    );
+  });
+
+  it('fills the folder again when a rollback brings the version before back', () => {
+    upload('playground/photo.webp', 'webp-bytes');
+    const first = release({ files: true });
+    deploy(first);
+    const second = release({ files: true });
+    deploy(second);
+    expect(rollback(second).last).toBe(
+      `platform-deploy: result=rolled-back target=playground commit=${first} from=${second}`
+    );
+    expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
+  });
+
+  it('asks the bucket nothing for a product that mounts no files folder', () => {
+    upload('playground/photo.webp', 'webp-bytes');
+    const first = release();
+    expect(deploy(first).last).toMatch(/result=deployed/);
+    expect(awsCalls().filter((call) => / s3(api)? /.test(call))).toEqual([]);
+    expect(existsSync(filesOf(first))).toBe(false);
+  });
+
+  it('takes a file off the host once the bucket no longer holds it', () => {
+    upload('playground/photo.webp', 'webp-bytes');
+    upload('playground/old-photo.webp', 'old');
+    const first = release({ files: true });
+    deploy(first);
+    rmSync(join(work, 's3', filesBucket, 'playground', 'old-photo.webp'));
+    const again = deploy(first);
+    expect(again.last).toMatch(/result=deployed/);
+    expect(readdirSync(filesOf(first))).toEqual(['photo.webp']);
+    expect(again.lines).toContain('Took old-photo.webp off, which the bucket no longer holds');
+    rmSync(join(work, 's3', filesBucket, 'playground'), { recursive: true });
+    const empty = deploy(first);
+    expect(empty.last).toMatch(/result=deployed/);
+    expect(readdirSync(filesOf(first))).toEqual([]);
+    expect(empty.lines).toContain(
+      'The bucket holds no file of playground, so its files folder is empty'
+    );
+  });
+
+  it.each([
+    ['does not list them', 's3-list'],
+    ['answers nothing', 's3-silent'],
+  ])('refuses before anything changes when S3 %s, and keeps the files the host has', (_, what) => {
+    upload('playground/photo.webp', 'webp-bytes');
+    const first = release({ files: true });
+    deploy(first);
+    forget();
+    fail(what);
+    const result = deploy(first);
+    expect(result.code).toBe(2);
+    expect(result.last).toBe(
+      `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+    );
+    expect(result.stdout).toContain(
+      `S3 did not list s3://${filesBucket}/playground/. The host reads it only for a product whose entry in infra/products.json says "files": true`
+    );
+    expect(acts()).toEqual([]);
+    expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
+  });
+
+  it('refuses a file that arrives short, and keeps the one the host has', () => {
+    upload('playground/photo.webp', 'webp-bytes');
+    const first = release({ files: true });
+    deploy(first);
+    forget();
+    upload('playground/photo.webp', 'newer-webp-bytes');
+    fail('s3-short');
+    const result = deploy(first);
+    expect(result.code).toBe(2);
+    expect(result.last).toBe(
+      `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+    );
+    expect(result.stdout).toContain(
+      `s3://${filesBucket}/playground/photo.webp arrived with 3 of its 16 bytes`
+    );
+    expect(acts()).toEqual([]);
+    expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
+  });
+
+  it.each(['playground/photos/me.webp', 'playground/my photo.webp', 'playground/.hidden'])(
+    'refuses %s, whose name the host does not take, before anything changes',
+    (key) => {
+      upload(key, 'webp-bytes');
+      const first = release({ files: true });
+      const result = deploy(first);
+      expect(result.code).toBe(2);
+      expect(result.last).toBe(
+        `platform-deploy: result=refused reason=bad-input target=playground commit=${first}`
+      );
+      expect(result.stdout).toContain(
+        `s3://${filesBucket}/${key} is not a name the host takes: letters, digits, dots, dashes and underscores, in no folder`
+      );
+      expect(acts()).toEqual([]);
+      expect(existsSync(recordFile())).toBe(false);
+    }
+  );
+
+  it('refuses when the host cannot make the files folder, and says so', () => {
+    upload('playground/photo.webp', 'webp-bytes');
+    const first = release({ files: true });
+    deploy(first);
+    forget();
+    const folder = join(work, 'state', 'playground', 'releases', first);
+    chmodSync(folder, 0o555);
+    try {
+      const result = deploy(first);
+      expect(result.code).toBe(2);
+      expect(result.last).toBe(
+        `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+      );
+      expect(result.stdout).toContain('The host could not make the files folder of playground');
+      expect(acts()).toEqual([]);
+    } finally {
+      chmodSync(folder, 0o755);
+    }
+  });
+
+  it('fills the folder again when it brings a product back on a rebuilt host', () => {
+    upload('playground/photo.webp', 'webp-bytes');
+    const first = release({ files: true });
+    parameter(
+      '/platform/deploy/playground',
+      JSON.stringify({ commit: first, images: ours, repo: 'playground', dir: '.', previous: null })
+    );
+    const result = run('--redeploy-recorded');
+    expect(result.code).toBe(0);
+    expect(results(result.lines)).toEqual([
+      `platform-deploy: result=redeployed target=playground commit=${first}`,
+    ]);
+    expect(result.lines).toContain(
+      'playground: Fetched the files of playground: photo.webp (10 bytes)'
+    );
+    expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
+  });
+
+  it('reads the bucket that infra/deploy makes', () => {
+    const stack = readFileSync(
+      fileURLToPath(new URL('../infra/deploy/locals.tf', import.meta.url)),
+      'utf8'
+    );
+    expect(/files_bucket\s*=\s*"([^"]+)"/.exec(stack)?.[1]).toBe(filesBucket);
+    expect(/PLATFORM_FILES_BUCKET:-([^}]+)\}/.exec(readFileSync(script, 'utf8'))?.[1]).toBe(
+      filesBucket
     );
   });
 });
