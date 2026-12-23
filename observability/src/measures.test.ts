@@ -74,11 +74,10 @@ function repoFile(path: string): string {
 }
 
 describe('the measures dashboard', () => {
-  it('shows the ten targets of the plan in its order, then how each is measured', () => {
+  it('shows the nine targets of the plan in its order, then how each is measured', () => {
     expect(model.title).toBe('Measures');
-    expect(rows()).toEqual(['The ten targets', 'How each is measured']);
+    expect(rows()).toEqual(['The nine targets', 'How each is measured']);
     expect(panels().map((panel) => panel.title)).toEqual([
-      'Merge to production',
       'Laptop check',
       'Deploy steps by hand',
       'Rollback: failed requests',
@@ -90,7 +89,7 @@ describe('the measures dashboard', () => {
       "Last month's AWS bill",
       'How each is measured',
     ]);
-    expect(targets.map((target) => target.panel)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(targets.map((target) => target.panel)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(panelOf(measurePanels.howEachIsMeasured).type).toBe('text');
   });
 

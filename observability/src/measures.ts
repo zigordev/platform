@@ -5,17 +5,16 @@ import { goal, notes, type Panel } from './panels.ts';
 import { docs } from './resources.ts';
 
 export const measurePanels = {
-  mergeToProduction: 1,
-  fullCheck: 2,
-  stepsByHand: 3,
-  failedRequestsInRollback: 4,
-  newProduct: 5,
-  dataLost: 6,
-  hostRebuild: 7,
-  restoreTest: 8,
-  rulesWithoutCheck: 9,
-  monthlyBill: 10,
-  howEachIsMeasured: 11,
+  fullCheck: 1,
+  stepsByHand: 2,
+  failedRequestsInRollback: 3,
+  newProduct: 4,
+  dataLost: 5,
+  hostRebuild: 6,
+  restoreTest: 7,
+  rulesWithoutCheck: 8,
+  monthlyBill: 9,
+  howEachIsMeasured: 10,
 } as const;
 
 export interface Live {
@@ -53,19 +52,6 @@ export const worstCaseWindow = '7d';
 
 export const targets: readonly Target[] = [
   {
-    panel: measurePanels.mergeToProduction,
-    title: 'Merge to production',
-    goal: 'A merge reaches production in under 10 minutes.',
-    unit: 's',
-    redFrom: 10 * 60,
-    reading: {
-      kind: 'measured',
-      value: 817,
-      on: '2026-12-10',
-      how: 'The median time from a merge to the end of its deploy, over the last 20 deploys of playground, from 2026-12-02 to 2026-12-10. 9 of the 20 took under 10 minutes. The notifications service took 4.6 minutes, and 17 of its 20 took under 10.',
-    },
-  },
-  {
     panel: measurePanels.fullCheck,
     title: 'Laptop check',
     goal: 'The full check on the laptop takes under 10 minutes.',
@@ -75,7 +61,7 @@ export const targets: readonly Target[] = [
       kind: 'measured',
       value: 93,
       on: '2026-12-10',
-      how: 'pnpm check printed 93 s in platform, the slowest of the four repos on the laptop. toolkit took 68 s, playground 46 s and notifications 32 s.',
+      how: 'pnpm check printed 93 s in platform, the slowest repo on the laptop that day. toolkit took 68 s and notifications 32 s.',
     },
   },
   {
@@ -87,8 +73,8 @@ export const targets: readonly Target[] = [
     reading: {
       kind: 'measured',
       value: 0,
-      on: '2026-12-10',
-      how: 'The environment production of platform, playground and notifications asks only that the run comes from main, so every merge deploys by itself.',
+      on: '2026-12-23',
+      how: 'The environment production of platform, cv and notifications asks only that the run comes from main, so every merge deploys by itself.',
     },
   },
   {
@@ -215,7 +201,7 @@ function panel(target: Target): Panel {
 
 export function howEachIsMeasured(): string {
   return [
-    `Each panel above is one target of the plan. Green means it holds, and red means it does not. A live panel reads the numbers the platform sends. Any other panel shows the last measurement, and [Measure the ten targets](${docs}/measures.md) says how to take it again.`,
+    `Each panel above is one target of the plan. Green means it holds, and red means it does not. A live panel reads the numbers the platform sends. Any other panel shows the last measurement, and [Measure the nine targets](${docs}/measures.md) says how to take it again.`,
     '',
     ...targets.map(
       (target, index) => `${index + 1}. **${target.goal}** ${state(target)} ${target.reading.how}`
@@ -225,7 +211,7 @@ export function howEachIsMeasured(): string {
 
 export function measuresRows(): Row[] {
   return [
-    { title: 'The ten targets', panels: targets.map(panel) },
+    { title: 'The nine targets', panels: targets.map(panel) },
     {
       title: 'How each is measured',
       panels: [notes(measurePanels.howEachIsMeasured, 'How each is measured', howEachIsMeasured())],
