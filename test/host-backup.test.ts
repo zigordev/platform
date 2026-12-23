@@ -56,7 +56,7 @@ function keys(): string[] {
     .sort();
 }
 
-function metric(mode: string, name: string, project = 'playground'): number | undefined {
+function metric(mode: string, name: string, project = 'bakery'): number | undefined {
   const file = join(work, 'metrics', `backup-${mode}.prom`);
   const line = readFileSync(file, 'utf8')
     .split('\n')
@@ -68,11 +68,11 @@ function storedSet(prefix: string, complete: boolean): void {
   const dir = fake('bucket', prefix);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'globals.sql'), 'CREATE ROLE postgres;\nCREATE ROLE app;\n');
-  writeFileSync(join(dir, 'databases'), 'playground_api\n');
-  writeFileSync(join(dir, 'playground_api.dump'), `PGDMP ${prefix}\n`);
-  writeFileSync(join(dir, 'playground_api.counts'), counts);
+  writeFileSync(join(dir, 'databases'), 'bakery_api\n');
+  writeFileSync(join(dir, 'bakery_api.dump'), `PGDMP ${prefix}\n`);
+  writeFileSync(join(dir, 'bakery_api.counts'), counts);
   if (complete) {
-    writeFileSync(join(dir, 'complete'), 'playground_api\n');
+    writeFileSync(join(dir, 'complete'), 'bakery_api\n');
   }
 }
 
@@ -80,8 +80,8 @@ beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), 'host-backup-'));
   mkdirSync(fake(), { recursive: true });
   writeFileSync(fake('calls'), '');
-  writeFileSync(fake('stores'), 'abc123 playground\n');
-  writeFileSync(fake('databases'), 'playground_api\n');
+  writeFileSync(fake('stores'), 'abc123 bakery\n');
+  writeFileSync(fake('databases'), 'bakery_api\n');
   writeFileSync(fake('counts'), counts);
 });
 
@@ -103,18 +103,18 @@ describe('platform-backup dump', () => {
     const result = run('dump');
     expect(result.stderr).toBe('');
     expect(result.code).toBe(0);
-    expect(result.stdout).toContain('dump: playground passed');
+    expect(result.stdout).toContain('dump: bakery passed');
 
     const uploaded = keys();
     expect(uploaded).toHaveLength(5);
     const prefix = uploaded[0]?.split('/').slice(0, 3).join('/') ?? '';
-    expect(prefix).toMatch(/^playground\/\d{4}-\d{2}-\d{2}\/\d{6}Z$/);
+    expect(prefix).toMatch(/^bakery\/\d{4}-\d{2}-\d{2}\/\d{6}Z$/);
     expect(uploaded).toEqual(
-      ['complete', 'databases', 'globals.sql', 'playground_api.counts', 'playground_api.dump'].map(
+      ['bakery_api.counts', 'bakery_api.dump', 'complete', 'databases', 'globals.sql'].map(
         (name) => `${prefix}/${name}`
       )
     );
-    expect(readFileSync(fake('bucket', prefix, 'playground_api.counts'), 'utf8')).toBe(counts);
+    expect(readFileSync(fake('bucket', prefix, 'bakery_api.counts'), 'utf8')).toBe(counts);
     expect(readFileSync(fake('bucket', prefix, 'globals.sql'), 'utf8')).toContain(
       'CREATE ROLE app;'
     );
@@ -130,7 +130,7 @@ describe('platform-backup dump', () => {
 
   it('counts the rows inside the same snapshot as the dump, so the counts match it exactly', () => {
     run('dump');
-    const session = readFileSync(fake('script-playground_api'), 'utf8');
+    const session = readFileSync(fake('script-bakery_api'), 'utf8');
     expect(session).toContain('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;');
     expect(session).toContain('SELECT pg_export_snapshot() AS snapshot \\gset');
     expect(session).toContain(
@@ -164,7 +164,7 @@ describe('platform-backup dump', () => {
 
     const result = run('dump');
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain('dump: playground failed');
+    expect(result.stderr).toContain('dump: bakery failed');
     expect(metric('dump', 'platform_backup_last_success_timestamp_seconds')).toBe(first);
   });
 
@@ -191,25 +191,25 @@ describe('platform-backup dump', () => {
 
 describe('platform-backup restore-test', () => {
   it('restores the newest complete set into a throwaway PostgreSQL with no network, and compares the rows', () => {
-    storedSet('playground/2026-11-25/081700Z', true);
-    storedSet('playground/2026-11-25/091700Z', true);
-    storedSet('playground/2026-11-25/101700Z', false);
+    storedSet('bakery/2026-11-25/081700Z', true);
+    storedSet('bakery/2026-11-25/091700Z', true);
+    storedSet('bakery/2026-11-25/101700Z', false);
     const before = Math.floor(Date.now() / 1000);
 
     const result = run('restore-test');
     expect(result.stderr).toBe('');
     expect(result.code).toBe(0);
-    expect(result.stdout).toContain('restore-test: playground passed');
-    expect(readFileSync(fake('restored-zigordev-restore-playground.dump'), 'utf8')).toBe(
-      'PGDMP playground/2026-11-25/091700Z\n'
+    expect(result.stdout).toContain('restore-test: bakery passed');
+    expect(readFileSync(fake('restored-zigordev-restore-bakery.dump'), 'utf8')).toBe(
+      'PGDMP bakery/2026-11-25/091700Z\n'
     );
 
     const started = calls().find((call) => call.startsWith('docker run'));
     expect(started).toBe(
-      `docker run -d --name zigordev-restore-playground --network none --memory 256m -e POSTGRES_HOST_AUTH_METHOD=trust ${image}`
+      `docker run -d --name zigordev-restore-bakery --network none --memory 256m -e POSTGRES_HOST_AUTH_METHOD=trust ${image}`
     );
     expect(calls().filter((call) => call.includes(' pg_restore '))).toEqual([
-      'docker exec -i --user postgres zigordev-restore-playground pg_restore --exit-on-error --create --dbname postgres',
+      'docker exec -i --user postgres zigordev-restore-bakery pg_restore --exit-on-error --create --dbname postgres',
     ]);
     expect(
       metric('restore-test', 'platform_restore_test_last_success_timestamp_seconds')
@@ -218,45 +218,45 @@ describe('platform-backup restore-test', () => {
   });
 
   it('restores the roles first, without the role postgres that a new server already has', () => {
-    storedSet('playground/2026-11-25/081700Z', true);
+    storedSet('bakery/2026-11-25/081700Z', true);
     run('restore-test');
-    const globals = readFileSync(fake('globals-zigordev-restore-playground'), 'utf8');
+    const globals = readFileSync(fake('globals-zigordev-restore-bakery'), 'utf8');
     expect(globals).toContain('CREATE ROLE app;');
     expect(globals).not.toContain('CREATE ROLE postgres;');
   });
 
   it('fails, and says why, when the restored rows differ from the counts taken with the dump', () => {
-    storedSet('playground/2026-11-25/081700Z', true);
+    storedSet('bakery/2026-11-25/081700Z', true);
     writeFileSync(fake('restored-counts'), 'public.notes\t3\npublic.tags\t4\n');
 
     const result = run('restore-test');
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
-      'the rows of playground/playground_api differ from the counts taken with its dump'
+      'the rows of bakery/bakery_api differ from the counts taken with its dump'
     );
     expect(metric('restore-test', 'platform_restore_test_last_success_timestamp_seconds')).toBe(0);
   });
 
   it('fails when no complete set exists', () => {
-    storedSet('playground/2026-11-25/081700Z', false);
+    storedSet('bakery/2026-11-25/081700Z', false);
     const result = run('restore-test');
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain('restore-test: playground has no complete dump');
+    expect(result.stderr).toContain('restore-test: bakery has no complete dump');
   });
 
   it('removes the throwaway PostgreSQL even when the restore fails', () => {
-    storedSet('playground/2026-11-25/081700Z', true);
+    storedSet('bakery/2026-11-25/081700Z', true);
     writeFileSync(fake('restore-fails'), '');
 
     expect(run('restore-test').code).toBe(1);
     const all = calls();
     const started = all.findIndex((call) => call.startsWith('docker run'));
     expect(started).toBeGreaterThan(-1);
-    expect(all.slice(started + 1)).toContain('docker rm -f zigordev-restore-playground');
+    expect(all.slice(started + 1)).toContain('docker rm -f zigordev-restore-bakery');
   });
 
   it('keeps the time of the last good restore when a later one fails', () => {
-    storedSet('playground/2026-11-25/081700Z', true);
+    storedSet('bakery/2026-11-25/081700Z', true);
     run('restore-test');
     const first = metric('restore-test', 'platform_restore_test_last_success_timestamp_seconds');
     writeFileSync(fake('restore-fails'), '');

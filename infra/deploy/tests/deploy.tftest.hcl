@@ -10,18 +10,13 @@ run "the_shared_services_and_each_product_with_a_repo_deploy" {
   command = plan
 
   assert {
-    condition     = toset(keys(aws_ssm_document.deploy)) == toset(["platform", "playground", "notifications", "cv"])
-    error_message = "The shared services deploy, and so do the playground, notifications and the CV, whose entries name their repos."
+    condition     = toset(keys(aws_ssm_document.deploy)) == toset(["platform", "notifications", "cv"])
+    error_message = "The shared services deploy, and so do notifications and the CV, whose entries name their repos."
   }
 
   assert {
-    condition     = toset(keys(aws_iam_role.deploy)) == toset(["platform", "playground", "notifications", "cv"])
+    condition     = toset(keys(aws_iam_role.deploy)) == toset(["platform", "notifications", "cv"])
     error_message = "A role exists only for a target that deploys."
-  }
-
-  assert {
-    condition     = nonsensitive(jsondecode(aws_iam_role.deploy["playground"].assume_role_policy)).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:zigordev@261390829/playground@1470249518:environment:production"
-    error_message = "The playground's role trusts the environment production of its own repo."
   }
 
   assert {

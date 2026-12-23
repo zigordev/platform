@@ -160,26 +160,26 @@ run "a_live_product_is_checked_every_5_minutes_from_two_places" {
   }
 
   assert {
-    condition     = toset(keys(grafana_synthetic_monitoring_check.health)) == toset(["playground"])
+    condition     = toset(keys(grafana_synthetic_monitoring_check.health)) == toset(["bakery"])
     error_message = "Only the live product is checked."
   }
 
   assert {
     condition = (
-      grafana_synthetic_monitoring_check.health["playground"].target == "https://playground.zigordev.com/health" &&
-      grafana_synthetic_monitoring_check.health["playground"].frequency == 300000 &&
-      grafana_synthetic_monitoring_check.health["playground"].probes == toset([1, 2])
+      grafana_synthetic_monitoring_check.health["bakery"].target == "https://bakery.zigordev.com/health" &&
+      grafana_synthetic_monitoring_check.health["bakery"].frequency == 300000 &&
+      grafana_synthetic_monitoring_check.health["bakery"].probes == toset([1, 2])
     )
     error_message = "The check calls /health over https every 5 minutes, from Frankfurt and London."
   }
 
   assert {
-    condition     = one(one(grafana_synthetic_monitoring_check.health["playground"].settings).http).fail_if_not_ssl
+    condition     = one(one(grafana_synthetic_monitoring_check.health["bakery"].settings).http).fail_if_not_ssl
     error_message = "A product that answers without TLS fails its check."
   }
 
   assert {
-    condition     = one(one(grafana_synthetic_monitoring_check.health["playground"].settings).http).fail_if_body_not_matches_regexp == toset(["\"service\":\"playground-web\""])
+    condition     = one(one(grafana_synthetic_monitoring_check.health["bakery"].settings).http).fail_if_body_not_matches_regexp == toset(["\"service\":\"bakery-web\""])
     error_message = "The check fails unless the answer names the app in answeredBy, so another app that answers 200 at the address fails it."
   }
 }

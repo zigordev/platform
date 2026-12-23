@@ -34,8 +34,8 @@ function digest(seed: string): string {
   return `sha256:${seed.repeat(64)}`;
 }
 
-const api = `ghcr.io/zigordev/playground-api@${digest('a')}`;
-const web = `ghcr.io/zigordev/playground-web@${digest('b')}`;
+const api = `ghcr.io/zigordev/bakery-api@${digest('a')}`;
+const web = `ghcr.io/zigordev/bakery-web@${digest('b')}`;
 const ours = `${api} ${web}`;
 const postgres = `postgres:18.7-alpine3.24@${digest('c')}`;
 const secret = 'key-that-must-never-show';
@@ -83,7 +83,7 @@ function configure(sha: string, config: unknown): void {
 }
 
 function filesOf(sha: string): string {
-  return join(work, 'state', 'playground', 'releases', sha, 'files');
+  return join(work, 'state', 'bakery', 'releases', sha, 'files');
 }
 
 function product(
@@ -91,33 +91,33 @@ function product(
   options: { web?: boolean; postgres?: string; files?: boolean } = {}
 ): void {
   const services: Record<string, unknown> = {
-    'playground-postgres': {
+    'bakery-postgres': {
       image: options.postgres ?? postgres,
       labels: { 'com.zigordev.backup': 'postgres' },
     },
-    'playground-api-migrate': {
-      image: `ghcr.io/zigordev/playground-api:${sha}`,
+    'bakery-api-migrate': {
+      image: `ghcr.io/zigordev/bakery-api:${sha}`,
       labels: { 'com.zigordev.job': 'migrate' },
     },
-    'playground-api': {
-      image: `ghcr.io/zigordev/playground-api:${sha}`,
+    'bakery-api': {
+      image: `ghcr.io/zigordev/bakery-api:${sha}`,
       labels: { 'traefik.enable': 'true' },
     },
   };
   if (options.web !== false) {
-    services['playground-web'] = {
-      image: `ghcr.io/zigordev/playground-web:${sha}`,
+    services['bakery-web'] = {
+      image: `ghcr.io/zigordev/bakery-web:${sha}`,
       labels: { 'traefik.enable': 'true' },
       ...(options.files === true
         ? { volumes: [{ type: 'bind', source: filesOf(sha), target: '/files', read_only: true }] }
         : {}),
     };
   }
-  configure(sha, { name: 'playground', services });
+  configure(sha, { name: 'bakery', services });
 }
 
 function release(options: { files?: boolean } = {}): string {
-  const sha = commit('playground', '.', ['PLAYGROUND_API_KEYS', 'POSTGRES_PASSWORD']);
+  const sha = commit('bakery', '.', ['BAKERY_API_KEYS', 'POSTGRES_PASSWORD']);
   product(sha, options);
   return sha;
 }
@@ -139,11 +139,11 @@ function parameter(name: string, value: string): void {
   writeFileSync(file, value);
 }
 
-function recordFile(target = 'playground'): string {
+function recordFile(target = 'bakery'): string {
   return join(work, 'aws', 'platform', 'deploy', target);
 }
 
-function record(target = 'playground'): Record<string, unknown> {
+function record(target = 'bakery'): Record<string, unknown> {
   return JSON.parse(readFileSync(recordFile(target), 'utf8'));
 }
 
@@ -179,7 +179,7 @@ function forget(): void {
 }
 
 function imagesOf(api: string, web: string): string {
-  return `ghcr.io/zigordev/playground-api@${digest(api)} ghcr.io/zigordev/playground-web@${digest(web)}`;
+  return `ghcr.io/zigordev/bakery-api@${digest(api)} ghcr.io/zigordev/bakery-web@${digest(web)}`;
 }
 
 function stored(app: string): string[] {
@@ -220,7 +220,7 @@ function environment(extra: Record<string, string>): NodeJS.ProcessEnv {
     FAKE_DIR: join(work, 'fake'),
     FAKE_AWS: join(work, 'aws'),
     FAKE_S3: join(work, 's3'),
-    FAKE_SECRET_NAME: 'PLAYGROUND_API_KEYS',
+    FAKE_SECRET_NAME: 'BAKERY_API_KEYS',
     PLATFORM_SETUP_MARKER: join(work, 'setup-done'),
     ...extra,
   };
@@ -257,9 +257,9 @@ function runLater(...args: string[]): Promise<ReturnType<typeof outcome>> {
 function deploy(sha: string, images = ours) {
   return run(
     '--target',
-    'playground',
+    'bakery',
     '--repo',
-    'playground',
+    'bakery',
     '--dir',
     '.',
     '--action',
@@ -274,9 +274,9 @@ function deploy(sha: string, images = ours) {
 function rollback(sha: string) {
   return run(
     '--target',
-    'playground',
+    'bakery',
     '--repo',
-    'playground',
+    'bakery',
     '--dir',
     '.',
     '--action',
@@ -295,9 +295,9 @@ beforeEach(() => {
   mkdirSync(join(work, 'run'));
   mkdirSync(join(work, 'fake'));
   writeFileSync(join(work, 'setup-done'), '2026-11-24T13:30:00Z\n');
-  repo('playground');
-  parameter('/playground/PLAYGROUND_API_KEYS', secret);
-  parameter('/playground/POSTGRES_PASSWORD', 'another-hidden-value');
+  repo('bakery');
+  parameter('/bakery/BAKERY_API_KEYS', secret);
+  parameter('/bakery/POSTGRES_PASSWORD', 'another-hidden-value');
 });
 
 afterEach(() => {
@@ -309,24 +309,24 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const first = release();
     const result = deploy(first);
     expect(result.last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${first} previous=none`
+      `platform-deploy: result=deployed target=bakery commit=${first} previous=none`
     );
     expect(result.code).toBe(0);
     expect(acts()).toEqual([
       `docker pull --quiet ${api}`,
-      `docker tag ${api} ghcr.io/zigordev/playground-api:${first}`,
+      `docker tag ${api} ghcr.io/zigordev/bakery-api:${first}`,
       `docker pull --quiet ${web}`,
-      `docker tag ${web} ghcr.io/zigordev/playground-web:${first}`,
-      `compose:playground@${first} pull --quiet playground-postgres`,
-      `compose:playground@${first} up --detach --no-deps --wait --wait-timeout 180 playground-postgres`,
-      `compose:playground@${first} up --no-deps --force-recreate --exit-code-from playground-api-migrate playground-api-migrate`,
-      `compose:playground@${first} up --detach --no-deps --force-recreate --wait --wait-timeout 180 playground-api`,
-      `compose:playground@${first} up --detach --no-deps --force-recreate --wait --wait-timeout 180 playground-web`,
+      `docker tag ${web} ghcr.io/zigordev/bakery-web:${first}`,
+      `compose:bakery@${first} pull --quiet bakery-postgres`,
+      `compose:bakery@${first} up --detach --no-deps --wait --wait-timeout 180 bakery-postgres`,
+      `compose:bakery@${first} up --no-deps --force-recreate --exit-code-from bakery-api-migrate bakery-api-migrate`,
+      `compose:bakery@${first} up --detach --no-deps --force-recreate --wait --wait-timeout 180 bakery-api`,
+      `compose:bakery@${first} up --detach --no-deps --force-recreate --wait --wait-timeout 180 bakery-web`,
     ]);
     expect(record()).toMatchObject({
       commit: first,
       images: ours,
-      repo: 'playground',
+      repo: 'bakery',
       dir: '.',
       previous: null,
     });
@@ -339,18 +339,18 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     forget();
     const result = deploy(second);
     expect(result.last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${second} previous=${first}`
+      `platform-deploy: result=deployed target=bakery commit=${second} previous=${first}`
     );
     expect(acts().filter((call) => call.startsWith('rollout:'))).toEqual([
-      `rollout:playground@${second} --timeout 180 playground-api`,
-      `rollout:playground@${second} --timeout 180 playground-web`,
+      `rollout:bakery@${second} --timeout 180 bakery-api`,
+      `rollout:bakery@${second} --timeout 180 bakery-web`,
     ]);
     const rollouts = calls().filter((call) => call.startsWith('docker rollout'));
     expect(rollouts).toHaveLength(2);
     for (const call of rollouts) {
       expect(call.match(/ --file /g)).toHaveLength(1);
       expect(call).toContain(`${join(work, 'run')}/platform-deploy.`);
-      expect(call).toContain(`/rendered-playground-${second}.yaml --timeout 180`);
+      expect(call).toContain(`/rendered-bakery-${second}.yaml --timeout 180`);
     }
     expect(record()).toMatchObject({ commit: second, previous: { commit: first, images: ours } });
   });
@@ -362,7 +362,7 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     deploy(second);
     const again = deploy(second);
     expect(again.last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${second} previous=${second}`
+      `platform-deploy: result=deployed target=bakery commit=${second} previous=${second}`
     );
     expect(record()).toMatchObject({ commit: second, previous: { commit: first } });
   });
@@ -378,36 +378,30 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = deploy(third, imagesOf('3', '6'));
     expect(result.code).toBe(0);
     expect(result.last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${third} previous=${second}`
+      `platform-deploy: result=deployed target=bakery commit=${third} previous=${second}`
     );
     expect(removals()).toEqual([
-      `docker image rm ghcr.io/zigordev/playground-api:${first}`,
-      `docker image rm ghcr.io/zigordev/playground-web:${first}`,
+      `docker image rm ghcr.io/zigordev/bakery-api:${first}`,
+      `docker image rm ghcr.io/zigordev/bakery-web:${first}`,
     ]);
-    expect(stored('playground-api')).toEqual([
-      `${second}|${digest('2')}`,
-      `${third}|${digest('3')}`,
-    ]);
-    expect(stored('playground-web')).toEqual([
-      `${second}|${digest('5')}`,
-      `${third}|${digest('6')}`,
-    ]);
+    expect(stored('bakery-api')).toEqual([`${second}|${digest('2')}`, `${third}|${digest('3')}`]);
+    expect(stored('bakery-web')).toEqual([`${second}|${digest('5')}`, `${third}|${digest('6')}`]);
     expect(result.lines).toContain(
-      `Old images of playground: 2 removed, 0 would not go. Those of ${third} and ${second} stay, and ${join(work, 'image-store')} has 10240 MB free`
+      `Old images of bakery: 2 removed, 0 would not go. Those of ${third} and ${second} stay, and ${join(work, 'image-store')} has 10240 MB free`
     );
   });
 
   it('removes an untagged image that no kept version uses, and keeps every name of a kept image', () => {
     const first = release();
     deploy(first, imagesOf('1', '4'));
-    leave('playground-api', `<none>|${digest('9')}`);
-    leave('playground-api', `<none>|${digest('1')}`);
-    leave('playground-web', `extra|${digest('4')}`);
+    leave('bakery-api', `<none>|${digest('9')}`);
+    leave('bakery-api', `<none>|${digest('1')}`);
+    leave('bakery-web', `extra|${digest('4')}`);
     const second = release();
     forget();
     deploy(second, imagesOf('2', '5'));
-    expect(removals()).toEqual([`docker image rm ghcr.io/zigordev/playground-api@${digest('9')}`]);
-    expect(stored('playground-web')).toContain(`extra|${digest('4')}`);
+    expect(removals()).toEqual([`docker image rm ghcr.io/zigordev/bakery-api@${digest('9')}`]);
+    expect(stored('bakery-web')).toContain(`extra|${digest('4')}`);
   });
 
   it('stays deployed when an old image will not go, and leaves it to the nightly cleanup', () => {
@@ -420,10 +414,10 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = deploy(third, imagesOf('3', '6'));
     expect(result.code).toBe(0);
     expect(result.last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${third} previous=${second}`
+      `platform-deploy: result=deployed target=bakery commit=${third} previous=${second}`
     );
     expect(result.lines).toContain(
-      `Old images of playground: 0 removed, 2 would not go. Those of ${third} and ${second} stay, and ${join(work, 'image-store')} has 10240 MB free`
+      `Old images of bakery: 0 removed, 2 would not go. Those of ${third} and ${second} stay, and ${join(work, 'image-store')} has 10240 MB free`
     );
     expect(record()).toMatchObject({ commit: third, previous: { commit: second } });
   });
@@ -437,7 +431,7 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = deploy(second);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=no-room target=playground commit=${second}`
+      `platform-deploy: result=refused reason=no-room target=bakery commit=${second}`
     );
     expect(result.lines).toContain(
       `${join(work, 'image-store')} has 1024 MB free, under the floor of 3072 MB, so ${second} was not downloaded`
@@ -449,16 +443,16 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
   it('removes old images first when the image store is below its floor, and goes on once there is room', () => {
     const first = release();
     deploy(first, imagesOf('1', '4'));
-    leave('playground-api', `<none>|${digest('9')}`);
+    leave('bakery-api', `<none>|${digest('9')}`);
     room(1024 * 1024, 8 * 1024 * 1024);
     const second = release();
     forget();
     const result = deploy(second, imagesOf('2', '5'));
     expect(result.code).toBe(0);
     expect(result.last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${second} previous=${first}`
+      `platform-deploy: result=deployed target=bakery commit=${second} previous=${first}`
     );
-    expect(acts()[0]).toBe(`docker image rm ghcr.io/zigordev/playground-api@${digest('9')}`);
+    expect(acts()[0]).toBe(`docker image rm ghcr.io/zigordev/bakery-api@${digest('9')}`);
   });
 
   it('checks the floor only before a new version, so the running commit, a rollback and a rebuilt host come back', () => {
@@ -468,28 +462,28 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     deploy(second);
     room(1024);
     expect(deploy(second).last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${second} previous=${second}`
+      `platform-deploy: result=deployed target=bakery commit=${second} previous=${second}`
     );
     expect(rollback(second).last).toBe(
-      `platform-deploy: result=rolled-back target=playground commit=${first} from=${second}`
+      `platform-deploy: result=rolled-back target=bakery commit=${first} from=${second}`
     );
     rmSync(join(work, 'fake', 'running'), { recursive: true, force: true });
     const boot = run('--redeploy-recorded');
     expect(boot.code).toBe(0);
     expect(results(boot.lines)).toEqual([
-      `platform-deploy: result=redeployed target=playground commit=${first}`,
+      `platform-deploy: result=redeployed target=bakery commit=${first}`,
     ]);
   });
 
   it('refuses a commit that is not on main, before anything changes', () => {
     release();
-    const side = commit('playground', '.', ['PLAYGROUND_API_KEYS'], 'side');
-    git(join(work, 'clones', 'playground'), 'reset', '--quiet', '--hard', 'HEAD~1');
+    const side = commit('bakery', '.', ['BAKERY_API_KEYS'], 'side');
+    git(join(work, 'clones', 'bakery'), 'reset', '--quiet', '--hard', 'HEAD~1');
     product(side);
     const result = deploy(side);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=not-on-main target=playground commit=${side}`
+      `platform-deploy: result=refused reason=not-on-main target=bakery commit=${side}`
     );
     expect(acts()).toEqual([]);
     expect(existsSync(recordFile())).toBe(false);
@@ -504,19 +498,19 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = deploy(first);
     expect(result.code).toBe(0);
     expect(result.last).toBe(
-      `platform-deploy: result=skipped reason=overtaken target=playground commit=${first} current=${second}`
+      `platform-deploy: result=skipped reason=overtaken target=bakery commit=${first} current=${second}`
     );
     expect(acts()).toEqual([]);
     expect(record()).toMatchObject({ commit: second });
   });
 
   it('refuses missing secrets by their names, before anything changes', () => {
-    rmSync(join(work, 'aws', 'playground', 'POSTGRES_PASSWORD'));
+    rmSync(join(work, 'aws', 'bakery', 'POSTGRES_PASSWORD'));
     const first = release();
     const result = deploy(first);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=missing-secrets target=playground commit=${first}`
+      `platform-deploy: result=refused reason=missing-secrets target=bakery commit=${first}`
     );
     expect(result.stdout).toContain(
       'These secrets are missing in Parameter Store: POSTGRES_PASSWORD'
@@ -555,15 +549,15 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
   });
 
   it("refuses a product that names another product's password, before anything changes", () => {
-    const first = commit('playground', '.', [
-      'PLAYGROUND_API_KEYS',
+    const first = commit('bakery', '.', [
+      'BAKERY_API_KEYS',
       'BORROWED=/notifications/KAFKA_PASSWORD',
     ]);
     product(first);
     const result = deploy(first);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=bad-input target=playground commit=${first}`
+      `platform-deploy: result=refused reason=bad-input target=bakery commit=${first}`
     );
     expect(result.stdout).toContain('only the shared services may name');
     expect(acts()).toEqual([]);
@@ -632,19 +626,19 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const missing = deploy(first, api);
     expect(missing.code).toBe(2);
     expect(missing.last).toBe(
-      `platform-deploy: result=refused reason=unverified-image target=playground commit=${first}`
+      `platform-deploy: result=refused reason=unverified-image target=bakery commit=${first}`
     );
     expect(missing.stdout).toContain(
-      `playground-web runs ghcr.io/zigordev/playground-web:${first}, and no verified digest of ghcr.io/zigordev/playground-web:${first} came with the command`
+      `bakery-web runs ghcr.io/zigordev/bakery-web:${first}, and no verified digest of ghcr.io/zigordev/bakery-web:${first} came with the command`
     );
     product(first, { postgres: 'postgres:18.7-alpine3.24' });
     const loose = deploy(first);
     expect(loose.code).toBe(2);
     expect(loose.last).toBe(
-      `platform-deploy: result=refused reason=unpinned-image target=playground commit=${first}`
+      `platform-deploy: result=refused reason=unpinned-image target=bakery commit=${first}`
     );
     expect(loose.stdout).toContain(
-      'playground-postgres runs postgres:18.7-alpine3.24, which is not pinned by its digest'
+      'bakery-postgres runs postgres:18.7-alpine3.24, which is not pinned by its digest'
     );
     expect(acts()).toEqual([]);
   });
@@ -653,18 +647,18 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const first = release();
     deploy(first);
     const second = release();
-    fail('job-playground-api-migrate');
+    fail('job-bakery-api-migrate');
     forget();
     const result = deploy(second);
     expect(result.code).toBe(1);
     expect(result.last).toBe(
-      `platform-deploy: result=failed reason=job target=playground commit=${second} restored=${first}`
+      `platform-deploy: result=failed reason=job target=bakery commit=${second} restored=${first}`
     );
     expect(result.stdout).toContain('the migration failed');
     const after = acts();
     expect(after.some((call) => call.startsWith('rollout:'))).toBe(false);
     expect(after.at(-1)).toBe(
-      `compose:playground@${first} up --detach --no-deps --wait --wait-timeout 180 playground-postgres`
+      `compose:bakery@${first} up --detach --no-deps --wait --wait-timeout 180 bakery-postgres`
     );
     expect(record()).toMatchObject({ commit: first });
   });
@@ -673,17 +667,17 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const first = release();
     deploy(first);
     const second = release();
-    fail('rollout-playground-web');
+    fail('rollout-bakery-web');
     forget();
     const result = deploy(second);
     expect(result.code).toBe(1);
     expect(result.last).toBe(
-      `platform-deploy: result=failed reason=health target=playground commit=${second} restored=${first}`
+      `platform-deploy: result=failed reason=health target=bakery commit=${second} restored=${first}`
     );
     expect(acts().filter((call) => call.startsWith('rollout:'))).toEqual([
-      `rollout:playground@${second} --timeout 180 playground-api`,
-      `rollout:playground@${second} --timeout 180 playground-web`,
-      `rollout:playground@${first} --timeout 180 playground-api`,
+      `rollout:bakery@${second} --timeout 180 bakery-api`,
+      `rollout:bakery@${second} --timeout 180 bakery-web`,
+      `rollout:bakery@${first} --timeout 180 bakery-api`,
     ]);
     expect(result.lines.length).toBeLessThan(80);
     expect(result.stdout).toContain('log line 499 of the new container');
@@ -693,15 +687,15 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
 
   it('removes what a failed first deploy started', () => {
     const first = release();
-    fail('up-playground-web');
+    fail('up-bakery-web');
     const result = deploy(first);
     expect(result.code).toBe(1);
     expect(result.last).toBe(
-      `platform-deploy: result=failed reason=health target=playground commit=${first} restored=none`
+      `platform-deploy: result=failed reason=health target=bakery commit=${first} restored=none`
     );
     expect(acts().filter((call) => call.includes(' rm '))).toEqual([
-      `compose:playground@${first} rm --stop --force playground-api`,
-      `compose:playground@${first} rm --stop --force playground-web`,
+      `compose:bakery@${first} rm --stop --force bakery-api`,
+      `compose:bakery@${first} rm --stop --force bakery-web`,
     ]);
     expect(existsSync(recordFile())).toBe(false);
   });
@@ -709,12 +703,12 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
   it('removes a service that the compose files no longer hold', () => {
     const first = release();
     deploy(first);
-    const second = commit('playground', '.', ['PLAYGROUND_API_KEYS', 'POSTGRES_PASSWORD']);
+    const second = commit('bakery', '.', ['BAKERY_API_KEYS', 'POSTGRES_PASSWORD']);
     product(second, { web: false });
     forget();
     const result = deploy(second);
     expect(result.code).toBe(0);
-    const old = `id-playground-web-${first.slice(0, 7)}`;
+    const old = `id-bakery-web-${first.slice(0, 7)}`;
     expect(acts().filter((call) => /^docker (stop|rm) /.test(call))).toEqual([
       `docker stop ${old}`,
       `docker rm ${old}`,
@@ -730,12 +724,12 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = rollback(second);
     expect(result.code).toBe(0);
     expect(result.last).toBe(
-      `platform-deploy: result=rolled-back target=playground commit=${first} from=${second}`
+      `platform-deploy: result=rolled-back target=bakery commit=${first} from=${second}`
     );
     const after = acts();
     expect(after.filter((call) => call.startsWith('rollout:'))).toEqual([
-      `rollout:playground@${first} --timeout 180 playground-api`,
-      `rollout:playground@${first} --timeout 180 playground-web`,
+      `rollout:bakery@${first} --timeout 180 bakery-api`,
+      `rollout:bakery@${first} --timeout 180 bakery-web`,
     ]);
     expect(after.some((call) => call.includes('--exit-code-from'))).toBe(false);
     expect(record()).toMatchObject({ commit: first, images: ours, previous: null });
@@ -746,12 +740,12 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     deploy(first);
     const other = release();
     expect(rollback(other).last).toBe(
-      `platform-deploy: result=refused reason=not-current target=playground commit=${other}`
+      `platform-deploy: result=refused reason=not-current target=bakery commit=${other}`
     );
     const none = rollback(first);
     expect(none.code).toBe(2);
     expect(none.last).toBe(
-      `platform-deploy: result=refused reason=no-previous target=playground commit=${first}`
+      `platform-deploy: result=refused reason=no-previous target=bakery commit=${first}`
     );
   });
 
@@ -768,8 +762,8 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     parameter('/platform/CLOUDFLARE_TUNNEL_TOKEN', 'tunnel-token-value');
     const first = release();
     parameter(
-      '/platform/deploy/playground',
-      JSON.stringify({ commit: first, images: ours, repo: 'playground', dir: '.', previous: null })
+      '/platform/deploy/bakery',
+      JSON.stringify({ commit: first, images: ours, repo: 'bakery', dir: '.', previous: null })
     );
     parameter(
       '/platform/deploy/platform',
@@ -779,7 +773,7 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     expect(result.code).toBe(0);
     expect(results(result.lines)).toEqual([
       `platform-deploy: result=redeployed target=platform commit=${shared}`,
-      `platform-deploy: result=redeployed target=playground commit=${first}`,
+      `platform-deploy: result=redeployed target=bakery commit=${first}`,
     ]);
     expect(acts()).toContain(
       `compose:platform@${shared} up --detach --no-deps --wait --wait-timeout 180 docker-proxy traefik`
@@ -788,7 +782,7 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     expect(again.code).toBe(0);
     expect(results(again.lines)).toEqual([
       `platform-deploy: result=skipped reason=present target=platform commit=${shared}`,
-      `platform-deploy: result=skipped reason=present target=playground commit=${first}`,
+      `platform-deploy: result=skipped reason=present target=bakery commit=${first}`,
     ]);
   });
 
@@ -816,8 +810,8 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
       JSON.stringify({ commit: shared, images: '', repo: 'platform', dir: 'stack', previous: null })
     );
     parameter(
-      '/platform/deploy/playground',
-      JSON.stringify({ commit: first, images: ours, repo: 'playground', dir: '.', previous: null })
+      '/platform/deploy/bakery',
+      JSON.stringify({ commit: first, images: ours, repo: 'bakery', dir: '.', previous: null })
     );
     parameter(
       '/platform/deploy/shop',
@@ -829,15 +823,15 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
         previous: null,
       })
     );
-    const result = runWith({ FAKE_BARRIER: 'playground shop' }, '--redeploy-recorded');
+    const result = runWith({ FAKE_BARRIER: 'bakery shop' }, '--redeploy-recorded');
     expect(result.code).toBe(0);
     const lines = results(result.lines);
     expect(lines[0]).toBe(`platform-deploy: result=redeployed target=platform commit=${shared}`);
     expect(lines.slice(1).sort()).toEqual([
-      `platform-deploy: result=redeployed target=playground commit=${first}`,
+      `platform-deploy: result=redeployed target=bakery commit=${first}`,
       `platform-deploy: result=redeployed target=shop commit=${shop}`,
     ]);
-    expect(result.lines).toContain(`playground: Bringing back playground at ${first}`);
+    expect(result.lines).toContain(`bakery: Bringing back bakery at ${first}`);
     expect(result.lines).toContain(`shop: Bringing back shop at ${shop}`);
   });
 
@@ -859,24 +853,16 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     ['an unknown action', ['--action', 'destroy', '--commit', unknown]],
     ['a rollback with images', ['--action', 'rollback', '--commit', unknown, '--images', api]],
   ])('refuses %s before it takes the lock or calls anything', (_, args) => {
-    const result = run('--target', 'playground', '--repo', 'playground', '--dir', '.', ...args);
+    const result = run('--target', 'bakery', '--repo', 'bakery', '--dir', '.', ...args);
     expect(result.code).toBe(2);
-    expect(result.last).toMatch(
-      /^platform-deploy: result=refused reason=bad-input target=playground /
-    );
+    expect(result.last).toMatch(/^platform-deploy: result=refused reason=bad-input target=bakery /);
     expect(calls()).toEqual([]);
     expect(existsSync(join(work, 'fake', 'aws-calls'))).toBe(false);
   });
 
   it.each([
-    [
-      'a folder outside the repo',
-      ['--target', 'playground', '--repo', 'playground', '--dir', '../etc'],
-    ],
-    [
-      'a target that is not a name',
-      ['--target', 'Play Ground', '--repo', 'playground', '--dir', '.'],
-    ],
+    ['a folder outside the repo', ['--target', 'bakery', '--repo', 'bakery', '--dir', '../etc']],
+    ['a target that is not a name', ['--target', 'Play Ground', '--repo', 'bakery', '--dir', '.']],
     ['an unknown argument', ['--force']],
   ])('refuses %s', (_, args) => {
     const result = run(...args, '--action', 'deploy', '--commit', unknown);
@@ -899,9 +885,9 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = runWith(
       { PLATFORM_DEPLOY_SETUP_WAIT: '0' },
       '--target',
-      'playground',
+      'bakery',
       '--repo',
-      'playground',
+      'bakery',
       '--dir',
       '.',
       '--action',
@@ -913,7 +899,7 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     );
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=busy target=playground commit=${first}`
+      `platform-deploy: result=refused reason=busy target=bakery commit=${first}`
     );
     expect(result.stdout).toContain("The host's first-boot setup did not finish within 0 seconds");
     expect(existsSync(join(work, 'fake', 'aws-calls'))).toBe(false);
@@ -925,9 +911,9 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     writeFileSync(join(work, 'fake', 'no-socket'), '');
     const later = runLater(
       '--target',
-      'playground',
+      'bakery',
       '--repo',
-      'playground',
+      'bakery',
       '--dir',
       '.',
       '--action',
@@ -943,7 +929,7 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     }, 1000);
     const result = await later;
     expect(result.last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${first} previous=none`
+      `platform-deploy: result=deployed target=bakery commit=${first} previous=none`
     );
     expect(result.stdout).toContain("Waiting for the host's first-boot setup to finish");
     const configs = calls().filter((call) =>
@@ -961,7 +947,7 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = deploy(first);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=busy target=playground commit=${first}`
+      `platform-deploy: result=refused reason=busy target=bakery commit=${first}`
     );
     expect(result.stdout).toContain("Docker's socket");
     expect(calls()).toEqual([]);
@@ -973,23 +959,23 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = deploy(first);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=busy target=playground commit=${first}`
+      `platform-deploy: result=refused reason=busy target=bakery commit=${first}`
     );
   });
 
   it('refuses when GitHub or Parameter Store does not answer', () => {
     const first = release();
-    rmSync(join(work, 'remote', 'playground.git'), { recursive: true });
+    rmSync(join(work, 'remote', 'bakery.git'), { recursive: true });
     const github = deploy(first);
     expect(github.code).toBe(2);
     expect(github.last).toBe(
-      `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+      `platform-deploy: result=refused reason=unreachable target=bakery commit=${first}`
     );
     fail('aws');
     const store = deploy(first);
     expect(store.code).toBe(2);
     expect(store.last).toBe(
-      `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+      `platform-deploy: result=refused reason=unreachable target=bakery commit=${first}`
     );
   });
 
@@ -999,69 +985,67 @@ describe('platform-deploy', { timeout: 30_000 }, () => {
     const result = deploy(first);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+      `platform-deploy: result=refused reason=unreachable target=bakery commit=${first}`
     );
     expect(acts()).toEqual([]);
   });
 
   it('still ends with a result when something unexpected stops it', () => {
     const first = release();
-    parameter('/platform/deploy/playground', 'not json');
+    parameter('/platform/deploy/bakery', 'not json');
     const result = deploy(first);
     expect(result.code).not.toBe(0);
     expect(result.last).toBe(
-      `platform-deploy: result=failed reason=unexpected target=playground commit=${first}`
+      `platform-deploy: result=failed reason=unexpected target=bakery commit=${first}`
     );
   });
 });
 
 describe('the files of a product', { timeout: 30_000 }, () => {
   it('fills the folder a product mounts from its own path in the bucket, and names each file with its size', () => {
-    upload('playground/photo.webp', 'webp-bytes');
+    upload('bakery/photo.webp', 'webp-bytes');
     const first = release({ files: true });
     const result = deploy(first);
     expect(result.last).toBe(
-      `platform-deploy: result=deployed target=playground commit=${first} previous=none`
+      `platform-deploy: result=deployed target=bakery commit=${first} previous=none`
     );
     expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
     expect(statSync(join(filesOf(first), 'photo.webp')).mode & 0o777).toBe(0o644);
     expect(statSync(filesOf(first)).mode & 0o777).toBe(0o755);
-    expect(readdirSync(join(work, 'state', 'playground', 'releases', first))).not.toContain(
+    expect(readdirSync(join(work, 'state', 'bakery', 'releases', first))).not.toContain(
       '.files-incoming'
     );
-    expect(result.lines).toContain('Fetched the files of playground: photo.webp (10 bytes)');
+    expect(result.lines).toContain('Fetched the files of bakery: photo.webp (10 bytes)');
     expect(awsCalls()).toContain(
-      `aws --region eu-west-1 s3api list-objects-v2 --bucket ${filesBucket} --prefix playground/ --query Contents || \`[]\` --output json`
+      `aws --region eu-west-1 s3api list-objects-v2 --bucket ${filesBucket} --prefix bakery/ --query Contents || \`[]\` --output json`
     );
   });
 
   it('keeps the files only in the release that runs, once a deploy has passed', () => {
-    upload('playground/photo.webp', 'webp-bytes');
+    upload('bakery/photo.webp', 'webp-bytes');
     const first = release({ files: true });
     deploy(first);
     const second = release({ files: true });
     expect(deploy(second).last).toMatch(/result=deployed/);
     expect(readFileSync(join(filesOf(second), 'photo.webp'), 'utf8')).toBe('webp-bytes');
     expect(existsSync(filesOf(first))).toBe(false);
-    expect(existsSync(join(work, 'state', 'playground', 'releases', first, '.complete'))).toBe(
-      true
-    );
+    expect(existsSync(join(work, 'state', 'bakery', 'releases', first, '.complete'))).toBe(true);
   });
 
   it('fills the folder again when a rollback brings the version before back', () => {
-    upload('playground/photo.webp', 'webp-bytes');
+    upload('bakery/photo.webp', 'webp-bytes');
     const first = release({ files: true });
     deploy(first);
     const second = release({ files: true });
     deploy(second);
     expect(rollback(second).last).toBe(
-      `platform-deploy: result=rolled-back target=playground commit=${first} from=${second}`
+      `platform-deploy: result=rolled-back target=bakery commit=${first} from=${second}`
     );
     expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
   });
 
   it('asks the bucket nothing for a product that mounts no files folder', () => {
-    upload('playground/photo.webp', 'webp-bytes');
+    upload('bakery/photo.webp', 'webp-bytes');
     const first = release();
     expect(deploy(first).last).toMatch(/result=deployed/);
     expect(awsCalls().filter((call) => / s3(api)? /.test(call))).toEqual([]);
@@ -1069,21 +1053,21 @@ describe('the files of a product', { timeout: 30_000 }, () => {
   });
 
   it('takes a file off the host once the bucket no longer holds it', () => {
-    upload('playground/photo.webp', 'webp-bytes');
-    upload('playground/old-photo.webp', 'old');
+    upload('bakery/photo.webp', 'webp-bytes');
+    upload('bakery/old-photo.webp', 'old');
     const first = release({ files: true });
     deploy(first);
-    rmSync(join(work, 's3', filesBucket, 'playground', 'old-photo.webp'));
+    rmSync(join(work, 's3', filesBucket, 'bakery', 'old-photo.webp'));
     const again = deploy(first);
     expect(again.last).toMatch(/result=deployed/);
     expect(readdirSync(filesOf(first))).toEqual(['photo.webp']);
     expect(again.lines).toContain('Took old-photo.webp off, which the bucket no longer holds');
-    rmSync(join(work, 's3', filesBucket, 'playground'), { recursive: true });
+    rmSync(join(work, 's3', filesBucket, 'bakery'), { recursive: true });
     const empty = deploy(first);
     expect(empty.last).toMatch(/result=deployed/);
     expect(readdirSync(filesOf(first))).toEqual([]);
     expect(empty.lines).toContain(
-      'The bucket holds no file of playground, so its files folder is empty'
+      'The bucket holds no file of bakery, so its files folder is empty'
     );
   });
 
@@ -1091,7 +1075,7 @@ describe('the files of a product', { timeout: 30_000 }, () => {
     ['does not list them', 's3-list'],
     ['answers nothing', 's3-silent'],
   ])('refuses before anything changes when S3 %s, and keeps the files the host has', (_, what) => {
-    upload('playground/photo.webp', 'webp-bytes');
+    upload('bakery/photo.webp', 'webp-bytes');
     const first = release({ files: true });
     deploy(first);
     forget();
@@ -1099,35 +1083,35 @@ describe('the files of a product', { timeout: 30_000 }, () => {
     const result = deploy(first);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+      `platform-deploy: result=refused reason=unreachable target=bakery commit=${first}`
     );
     expect(result.stdout).toContain(
-      `S3 did not list s3://${filesBucket}/playground/. The host reads it only for a product whose entry in infra/products.json says "files": true`
+      `S3 did not list s3://${filesBucket}/bakery/. The host reads it only for a product whose entry in infra/products.json says "files": true`
     );
     expect(acts()).toEqual([]);
     expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
   });
 
   it('refuses a file that arrives short, and keeps the one the host has', () => {
-    upload('playground/photo.webp', 'webp-bytes');
+    upload('bakery/photo.webp', 'webp-bytes');
     const first = release({ files: true });
     deploy(first);
     forget();
-    upload('playground/photo.webp', 'newer-webp-bytes');
+    upload('bakery/photo.webp', 'newer-webp-bytes');
     fail('s3-short');
     const result = deploy(first);
     expect(result.code).toBe(2);
     expect(result.last).toBe(
-      `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+      `platform-deploy: result=refused reason=unreachable target=bakery commit=${first}`
     );
     expect(result.stdout).toContain(
-      `s3://${filesBucket}/playground/photo.webp arrived with 3 of its 16 bytes`
+      `s3://${filesBucket}/bakery/photo.webp arrived with 3 of its 16 bytes`
     );
     expect(acts()).toEqual([]);
     expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
   });
 
-  it.each(['playground/photos/me.webp', 'playground/my photo.webp', 'playground/.hidden'])(
+  it.each(['bakery/photos/me.webp', 'bakery/my photo.webp', 'bakery/.hidden'])(
     'refuses %s, whose name the host does not take, before anything changes',
     (key) => {
       upload(key, 'webp-bytes');
@@ -1135,7 +1119,7 @@ describe('the files of a product', { timeout: 30_000 }, () => {
       const result = deploy(first);
       expect(result.code).toBe(2);
       expect(result.last).toBe(
-        `platform-deploy: result=refused reason=bad-input target=playground commit=${first}`
+        `platform-deploy: result=refused reason=bad-input target=bakery commit=${first}`
       );
       expect(result.stdout).toContain(
         `s3://${filesBucket}/${key} is not a name the host takes: letters, digits, dots, dashes and underscores, in no folder`
@@ -1146,19 +1130,19 @@ describe('the files of a product', { timeout: 30_000 }, () => {
   );
 
   it('refuses when the host cannot make the files folder, and says so', () => {
-    upload('playground/photo.webp', 'webp-bytes');
+    upload('bakery/photo.webp', 'webp-bytes');
     const first = release({ files: true });
     deploy(first);
     forget();
-    const folder = join(work, 'state', 'playground', 'releases', first);
+    const folder = join(work, 'state', 'bakery', 'releases', first);
     chmodSync(folder, 0o555);
     try {
       const result = deploy(first);
       expect(result.code).toBe(2);
       expect(result.last).toBe(
-        `platform-deploy: result=refused reason=unreachable target=playground commit=${first}`
+        `platform-deploy: result=refused reason=unreachable target=bakery commit=${first}`
       );
-      expect(result.stdout).toContain('The host could not make the files folder of playground');
+      expect(result.stdout).toContain('The host could not make the files folder of bakery');
       expect(acts()).toEqual([]);
     } finally {
       chmodSync(folder, 0o755);
@@ -1166,20 +1150,18 @@ describe('the files of a product', { timeout: 30_000 }, () => {
   });
 
   it('fills the folder again when it brings a product back on a rebuilt host', () => {
-    upload('playground/photo.webp', 'webp-bytes');
+    upload('bakery/photo.webp', 'webp-bytes');
     const first = release({ files: true });
     parameter(
-      '/platform/deploy/playground',
-      JSON.stringify({ commit: first, images: ours, repo: 'playground', dir: '.', previous: null })
+      '/platform/deploy/bakery',
+      JSON.stringify({ commit: first, images: ours, repo: 'bakery', dir: '.', previous: null })
     );
     const result = run('--redeploy-recorded');
     expect(result.code).toBe(0);
     expect(results(result.lines)).toEqual([
-      `platform-deploy: result=redeployed target=playground commit=${first}`,
+      `platform-deploy: result=redeployed target=bakery commit=${first}`,
     ]);
-    expect(result.lines).toContain(
-      'playground: Fetched the files of playground: photo.webp (10 bytes)'
-    );
+    expect(result.lines).toContain('bakery: Fetched the files of bakery: photo.webp (10 bytes)');
     expect(readFileSync(join(filesOf(first), 'photo.webp'), 'utf8')).toBe('webp-bytes');
   });
 
