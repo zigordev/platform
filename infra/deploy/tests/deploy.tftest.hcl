@@ -10,12 +10,12 @@ run "the_shared_services_and_each_product_with_a_repo_deploy" {
   command = plan
 
   assert {
-    condition     = toset(keys(aws_ssm_document.deploy)) == toset(["platform", "playground", "notifications"])
-    error_message = "The shared services deploy, and so do the playground and notifications, whose entries name their repos."
+    condition     = toset(keys(aws_ssm_document.deploy)) == toset(["platform", "playground", "notifications", "cv"])
+    error_message = "The shared services deploy, and so do the playground, notifications and the CV, whose entries name their repos."
   }
 
   assert {
-    condition     = toset(keys(aws_iam_role.deploy)) == toset(["platform", "playground", "notifications"])
+    condition     = toset(keys(aws_iam_role.deploy)) == toset(["platform", "playground", "notifications", "cv"])
     error_message = "A role exists only for a target that deploys."
   }
 
@@ -27,6 +27,16 @@ run "the_shared_services_and_each_product_with_a_repo_deploy" {
   assert {
     condition     = nonsensitive(jsondecode(aws_iam_role.deploy["notifications"].assume_role_policy)).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:zigordev@261390829/notifications@1471637788:environment:production"
     error_message = "notifications' role trusts the environment production of its own repo."
+  }
+
+  assert {
+    condition     = nonsensitive(jsondecode(aws_iam_role.deploy["cv"].assume_role_policy)).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:zigordev@261390829/cv@1506890682:environment:production"
+    error_message = "The CV's role trusts the environment production of its own repo."
+  }
+
+  assert {
+    condition     = nonsensitive(jsondecode(aws_iam_role_policy.host.policy)).Statement[4].Resource == ["arn:aws:s3:::zigordev-platform-product-files/cv/*"]
+    error_message = "The host reads the CV's own files: its entry is the only one that says files."
   }
 }
 

@@ -59,6 +59,7 @@ Each product deploys itself on every merge to its own `main`, as the deploy targ
 | --------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `playground`    | `playground-web`, `playground-api`, the job `playground-api-migrate`, `playground-postgres` | `https://playground.zigordev.com`                                         |
 | `notifications` | `notifications-api`, the job `notifications-api-migrate`, `notifications-postgres`          | `https://notifications.zigordev.com`, only for `/health` and its API docs |
+| `cv`            | `cv-web`, `cv-api`, the job `cv-api-migrate`, `cv-postgres`                                 | `https://cv.zigordev.com`, from its first deploy                          |
 
 ### The host's own jobs
 
