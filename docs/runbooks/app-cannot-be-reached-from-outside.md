@@ -6,7 +6,7 @@ Grafana Cloud calls the health address of every live product, `https://<product>
 
 A call fails when no answer comes within 10 seconds, when the certificate is wrong, when the answer is not a success, a status from 200 to 299, or when the answer does not name the product's app. `/health` itself answers 503 while a part the product cannot work without is down, so a product that runs but is not well fails the call too.
 
-Every app's `/health` names its app in `service`, as in `"service":"playground-web"`, and the product's entry in `infra/products.json` names the app that should answer in `"answeredBy"`. So when the ingress sends the address to another app, the call fails although that app answers 200. [Record 0041](../adr/0041-the-outside-check-fails-when-another-app-answers-a-products-address.md) says why.
+Every app's `/health` names its app in `service`, as in `"service":"notifications-api"`, and the product's entry in `infra/products.json` names the app that should answer in `"answeredBy"`. So when the ingress sends the address to another app, the call fails although that app answers 200. [Record 0041](../adr/0041-the-outside-check-fails-when-another-app-answers-a-products-address.md) says why.
 
 Visitors of that product cannot use it: they get no answer, a product that says it is broken, or another app.
 
