@@ -10,7 +10,8 @@
   },
   "cv": {
     "description": "The owner's CV, a web app with its API: its photo comes from the bucket of product files",
-    "live": false,
+    "live": true,
+    "answeredBy": "cv-web",
     "deploy": {
       "repo": "cv",
       "repoId": 1506890682
