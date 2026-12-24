@@ -3,16 +3,16 @@ packages:
   - stack
 
 catalog:
-  "@biomejs/biome": 2.6.10
+  "@biomejs/biome": 2.6.12
   "@commitlint/cli": 21.3.0
   "@grafana/grafana-foundation-sdk": 0.0.22
-  "@types/node": 26.6.11
+  "@types/node": 26.6.12
   "@vitest/coverage-v8": 5.1.2
   "@zigordev/dev": 1.112.1
-  lefthook: 2.3.2
-  markdownlint-cli2: 0.24.2
+  lefthook: 2.3.3
+  markdownlint-cli2: 0.25.0
   semantic-release: 25.0.9
-  typescript: 7.0.2
+  typescript: 7.1.2
   vitest: 5.1.2
 
 catalogMode: strict
