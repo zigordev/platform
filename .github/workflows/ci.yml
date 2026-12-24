@@ -15,7 +15,7 @@ concurrency:
 jobs:
   pipeline:
     name: Pipeline
-    uses: zigordev/toolkit/.github/workflows/check.yml@e4a7820a3d19c8b326e95a44c6c00ca7b25b56d9 # v1.112.1
+    uses: zigordev/toolkit/.github/workflows/check.yml@0dd4700cd3b4d00b23af507f09cea2288d9d6b3c # v1.113.0
     permissions:
       contents: read
       security-events: write
@@ -139,7 +139,7 @@ jobs:
     name: Release
     needs: [check]
     if: github.event_name == 'push'
-    uses: zigordev/toolkit/.github/workflows/release.yml@e4a7820a3d19c8b326e95a44c6c00ca7b25b56d9 # v1.112.1
+    uses: zigordev/toolkit/.github/workflows/release.yml@0dd4700cd3b4d00b23af507f09cea2288d9d6b3c # v1.113.0
     permissions:
       contents: write
       id-token: write
@@ -266,7 +266,7 @@ jobs:
     name: Deploy the shared services
     needs: [check, infra-apply]
     if: always() && github.event_name == 'push' && needs.check.result == 'success' && (needs.infra-apply.result == 'success' || needs.infra-apply.result == 'skipped')
-    uses: zigordev/toolkit/.github/workflows/deploy.yml@e4a7820a3d19c8b326e95a44c6c00ca7b25b56d9 # v1.112.1
+    uses: zigordev/toolkit/.github/workflows/deploy.yml@0dd4700cd3b4d00b23af507f09cea2288d9d6b3c # v1.113.0
     permissions:
       contents: read
       id-token: write
