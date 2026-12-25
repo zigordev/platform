@@ -199,8 +199,8 @@ catalogs:
       specifier: 5.1.2
       version: 5.1.2
     '@zigordev/dev':
-      specifier: 1.113.0
-      version: 1.113.0
+      specifier: 1.113.1
+      version: 1.113.1
     lefthook:
       specifier: 2.3.3
       version: 2.3.3
@@ -238,7 +238,7 @@ importers:
         version: 5.1.2(vitest@5.1.2)
       '@zigordev/dev':
         specifier: 'catalog:'
-        version: 1.113.0(@biomejs/biome@2.6.12)(@commitlint/cli@21.3.0(conventional-commits-parser@7.1.4)(typescript@7.1.2))(lefthook@2.3.3)(markdownlint-cli2@0.25.0(supports-color@7.2.0))
+        version: 1.113.1(@biomejs/biome@2.6.12)(@commitlint/cli@21.3.0(conventional-commits-parser@7.1.4)(typescript@7.1.2))(lefthook@2.3.3)(markdownlint-cli2@0.25.0(supports-color@7.2.0))
       '@zigordev/stack':
         specifier: workspace:*
         version: link:stack
@@ -935,8 +935,8 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@zigordev/dev@1.113.0':
-    resolution: {integrity: sha512-J3/xXsB5wIVSA6Cu7poAmEzCBxdCmMnLftyyI6y/Q0HTAdCKWzGLtzOXnZODie8PK/oRGYQUBD/tBys3xg4SEw==}
+  '@zigordev/dev@1.113.1':
+    resolution: {integrity: sha512-k2oT7NqkBkgIeO+A1R3M/KUDZ01W2M4v5RTilIHcM1lFFndb0fP3flAu8LFGXC/OOmylgY+YLgLTRR6Z2HcuFQ==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
@@ -3174,7 +3174,7 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@zigordev/dev@1.113.0(@biomejs/biome@2.6.12)(@commitlint/cli@21.3.0(conventional-commits-parser@7.1.4)(typescript@7.1.2))(lefthook@2.3.3)(markdownlint-cli2@0.25.0(supports-color@7.2.0))':
+  '@zigordev/dev@1.113.1(@biomejs/biome@2.6.12)(@commitlint/cli@21.3.0(conventional-commits-parser@7.1.4)(typescript@7.1.2))(lefthook@2.3.3)(markdownlint-cli2@0.25.0(supports-color@7.2.0))':
     dependencies:
       '@biomejs/biome': 2.6.12
       '@commitlint/cli': 21.3.0(conventional-commits-parser@7.1.4)(typescript@7.1.2)
