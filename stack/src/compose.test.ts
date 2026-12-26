@@ -567,6 +567,12 @@ describe('the Kafka broker', () => {
 describe("the job that sets up Kafka's topics, users and rules", () => {
   const job = everywhere.services['kafka-setup'];
   const script = job?.command?.join(' ') ?? '';
+  const setup = String(job?.environment?.KAFKA_SETUP ?? '')
+    .split('\n')
+    .filter((line) => line !== '');
+  const products = setup.flatMap(
+    (line) => /^user (?!notifications-api$)(\S+)$/.exec(line)?.[1] ?? []
+  );
 
   it('runs once, after the broker is healthy, as a job that the deploy runs on the host', () => {
     expect(job?.labels).toEqual({ 'com.zigordev.job': 'migrate' });
@@ -630,10 +636,7 @@ describe("the job that sets up Kafka's topics, users and rules", () => {
   });
 
   it("gives every broker the notifications service's user, with the three rules that never change when an app joins", () => {
-    const lines = String(job?.environment?.KAFKA_SETUP ?? '')
-      .split('\n')
-      .filter((line) => line !== '');
-    expect(lines.slice(0, 4)).toEqual([
+    expect(setup.slice(0, 4)).toEqual([
       'user notifications-api',
       'allow notifications-api Read topic notifications.requests. prefixed',
       'allow notifications-api Write topic notifications.outcomes. prefixed',
@@ -642,48 +645,43 @@ describe("the job that sets up Kafka's topics, users and rules", () => {
   });
 
   it("gives every broker the template's four topics, because notifications reads every producer's topic wherever it runs", () => {
-    const lines = String(job?.environment?.KAFKA_SETUP ?? '')
-      .split('\n')
-      .filter((line) => line !== '');
-    expect(lines.slice(4, 9)).toEqual([
+    expect(setup.slice(4, 9)).toEqual([
       'topic notifications.requests.template-api 1',
       'topic notifications.requests.template-api.dead-letter 1',
       'topic notifications.outcomes.template-api 1',
       'topic notifications.outcomes.template-api.dead-letter 1',
       'allow notifications-api Write topic notifications.requests.template-api.dead-letter',
     ]);
-    expect(lines.filter((line) => /^(user|allow) template-api\b/.test(line))).toEqual([]);
+    expect(setup.filter((line) => /^(user|allow) template-api\b/.test(line))).toEqual([]);
   });
 
-  it("gives every broker the CV API's four topics, its user and its rules, because the CV goes to production", () => {
-    const lines = String(job?.environment?.KAFKA_SETUP ?? '')
-      .split('\n')
-      .filter((line) => line !== '');
-    expect(lines.slice(9)).toEqual([
-      'topic notifications.requests.cv-api 1',
-      'topic notifications.requests.cv-api.dead-letter 1',
-      'topic notifications.outcomes.cv-api 1',
-      'topic notifications.outcomes.cv-api.dead-letter 1',
-      'allow notifications-api Write topic notifications.requests.cv-api.dead-letter',
-      'user cv-api',
-      'allow cv-api Write topic notifications.requests.cv-api',
-      'allow cv-api Read topic notifications.outcomes.cv-api',
-      'allow cv-api Write topic notifications.outcomes.cv-api.dead-letter',
-      'allow cv-api Read group cv-api. prefixed',
-    ]);
-  });
-
-  it("reads the notifications service's password in production from the service's own parameter, so it lives once", () => {
-    expect(productionText).toContain(
-      'KAFKA_PASSWORD_NOTIFICATIONS_API: ${KAFKA_PASSWORD_NOTIFICATIONS_API}'
+  it('gives every broker the same ten lines for each product, because each one goes to production', () => {
+    expect(products).toContain('cv-api');
+    expect(setup.slice(9)).toEqual(
+      products.flatMap((app) => [
+        `topic notifications.requests.${app} 1`,
+        `topic notifications.requests.${app}.dead-letter 1`,
+        `topic notifications.outcomes.${app} 1`,
+        `topic notifications.outcomes.${app}.dead-letter 1`,
+        `allow notifications-api Write topic notifications.requests.${app}.dead-letter`,
+        `user ${app}`,
+        `allow ${app} Write topic notifications.requests.${app}`,
+        `allow ${app} Read topic notifications.outcomes.${app}`,
+        `allow ${app} Write topic notifications.outcomes.${app}.dead-letter`,
+        `allow ${app} Read group ${app}. prefixed`,
+      ])
     );
-    expect(secretLines).toContain('KAFKA_PASSWORD_NOTIFICATIONS_API=/notifications/KAFKA_PASSWORD');
   });
 
-  it("reads the CV API's password in production from the CV's own parameter, so it lives once", () => {
-    expect(productionText).toContain('KAFKA_PASSWORD_CV_API: ${KAFKA_PASSWORD_CV_API}');
-    expect(secretLines).toContain('KAFKA_PASSWORD_CV_API=/cv/KAFKA_PASSWORD');
-  });
+  it.each(['notifications-api', ...products])(
+    "reads the password of %s in production from its product's own parameter, so it lives once, and gives the laptop a throwaway one",
+    (app) => {
+      const variable = `KAFKA_PASSWORD_${app.replaceAll('-', '_').toUpperCase()}`;
+      expect(productionText).toContain(`${variable}: \${${variable}}`);
+      expect(secretLines).toContain(`${variable}=/${app.replace(/-api$/, '')}/KAFKA_PASSWORD`);
+      expect(withSetup.services['kafka-setup']?.environment?.[variable]).toBe(`local-only-${app}`);
+    }
+  );
 
   it("names in .env.production.example only secrets, each empty or one product's Kafka password", () => {
     for (const line of secretLines) {
@@ -703,8 +701,6 @@ describe("the job that sets up Kafka's topics, users and rules", () => {
       'allow template-api Write topic notifications.outcomes.template-api.dead-letter',
       'allow template-api Read group template-api. prefixed',
     ]);
-    expect(settings.KAFKA_PASSWORD_CV_API).toBe('local-only-cv-api');
-    expect(settings.KAFKA_PASSWORD_NOTIFICATIONS_API).toBe('local-only-notifications-api');
     expect(settings.KAFKA_PASSWORD_TEMPLATE_API).toBe('local-only-template-api');
   });
 });

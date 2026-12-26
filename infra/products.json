@@ -3,6 +3,7 @@
     "description": "The email service of every product: only its health check and API docs answer here",
     "live": true,
     "answeredBy": "notifications-api",
+    "memory": 512,
     "deploy": {
       "repo": "notifications",
       "repoId": 1471637788
@@ -12,6 +13,7 @@
     "description": "The owner's CV, a web app with its API: its photo comes from the bucket of product files",
     "live": true,
     "answeredBy": "cv-web",
+    "memory": 640,
     "deploy": {
       "repo": "cv",
       "repoId": 1506890682

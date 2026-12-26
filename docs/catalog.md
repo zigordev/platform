@@ -53,12 +53,14 @@ The deploy target `platform` runs `stack/compose.yaml` with `stack/compose.produ
 
 ### The products
 
-Each product deploys itself on every merge to its own `main`, as the deploy target of its name in `infra/products.json`.
+Each product deploys itself on every merge to its own `main`, as the deploy target of its name in `infra/products.json`. [A new product](cloud-first-deploy.md#a-new-product) says how one joins.
 
 | Product         | Containers                                                                         | Reached at                                                                |
 | --------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `notifications` | `notifications-api`, the job `notifications-api-migrate`, `notifications-postgres` | `https://notifications.zigordev.com`, only for `/health` and its API docs |
-| `cv`            | `cv-web`, `cv-api`, the job `cv-api-migrate`, `cv-postgres`                        | `https://cv.zigordev.com`, from its first deploy                          |
+| `cv`            | `cv-web`, `cv-api`, the job `cv-api-migrate`, `cv-postgres`                        | `https://cv.zigordev.com`                                                 |
+
+The shared services may use 1,616 MiB and the products 1,152 MiB, of the 3,823 MiB that the host has, so 1,055 MiB are free. These are the memory limits of the containers that stay up, and with the template's limits a product takes 896 MiB. A new product has to fit, as [record 0044](adr/0044-the-memory-limits-of-everything-on-the-host-fit-its-memory.md) says, and a test holds these numbers.
 
 ### The host's own jobs
 
