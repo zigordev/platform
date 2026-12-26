@@ -1,6 +1,7 @@
 import {
   appPanels,
   brokerAnswers,
+  budgetsSpent,
   freeLimitsInUse,
   lastRestoreTestAge,
   mailServerAnswers,
@@ -8,6 +9,7 @@ import {
   outsideChecksPass,
   platformPanels,
   usagePanels,
+  withoutSlowByDesign,
 } from './dashboards.ts';
 import { type Alert, lokiUid, usageUid } from './resources.ts';
 
@@ -20,6 +22,7 @@ export const slowestAllowed = 1;
 export const oldestDumpAllowed = 2 * 60 * 60;
 export const oldestRestoreTestAllowed = 35 * 24 * 60 * 60;
 export const freeLimitShareAllowed = 0.8;
+export const budgetShareAllowed = 0.8;
 
 function failing(answers: string): string {
   return `(1 - ${answers}) > 0`;
@@ -43,7 +46,7 @@ export const alerts: readonly Alert[] = [
     uid: 'app-is-slow',
     title: 'An app is slow',
     summary: `The slowest 5% of the requests to {{ $labels.service_name }} have taken longer than ${slowestAllowed} second for 10 minutes`,
-    expr: `histogram_quantile(0.95, sum by (service_name, le) (rate(${buckets}{${apps}}[5m]))) > ${slowestAllowed}`,
+    expr: `histogram_quantile(0.95, sum by (service_name, le) (${withoutSlowByDesign(`rate(${buckets}{${apps}}[5m])`)})) > ${slowestAllowed}`,
     lookBack: '10m',
     for: '10m',
     wakes: false,
@@ -219,6 +222,19 @@ export const alerts: readonly Alert[] = [
     runbook: 'app-cannot-be-reached-from-outside.md',
     dashboard: 'platform',
     panel: platformPanels.outsideChecks,
+  },
+  {
+    uid: 'budget-is-nearly-spent',
+    title: 'A budget is nearly spent',
+    summary:
+      '{{ $labels.service_name }} has spent more than 80% of its monthly budget {{ $labels.budget }}, so it may stop before the month ends',
+    expr: `${budgetsSpent} > ${budgetShareAllowed}`,
+    lookBack: '10m',
+    for: '0s',
+    wakes: false,
+    runbook: 'budget-is-nearly-spent.md',
+    dashboard: 'app',
+    panel: appPanels.budgets,
   },
 ];
 

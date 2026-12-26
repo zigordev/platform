@@ -2,15 +2,15 @@
 
 `platform` has two kinds of user. A product uses what this repo runs around it, and the owner operates it. This page says what each of them takes from it, and how. Each part says what exists on 2026-12-10, because the platform is still being built.
 
-| A user takes                             | Who       | From                 | Exists today                                             |
-| ---------------------------------------- | --------- | -------------------- | -------------------------------------------------------- |
-| The shared services on the laptop        | A product | `stack/`             | Yes, in this repo and as the package `@zigordev/stack`   |
-| A dashboard, and the standard alerts     | A product | `observability/`     | Yes, on the laptop and in Grafana Cloud. Fourteen alerts |
-| A place to run in production             | A product | `infra/` and `host/` | Yes, the host of phase 3                                 |
-| A Kafka broker, with a user for each app | A product | `stack/`             | Yes                                                      |
-| A private file, such as a photo          | A product | `infra/deploy`       | Yes, for a product whose entry says `"files": true`      |
-| A runbook for every alert                | The owner | `docs/runbooks/`     | Yes, for every one                                       |
-| A way to retire a product for good       | The owner | `docs/runbooks/`     | Yes: [Retire a product](runbooks/retire-a-product.md)    |
+| A user takes                             | Who       | From                 | Exists today                                                                           |
+| ---------------------------------------- | --------- | -------------------- | -------------------------------------------------------------------------------------- |
+| The shared services on the laptop        | A product | `stack/`             | Yes, in this repo and as the package `@zigordev/stack`                                 |
+| Dashboards, and the standard alerts      | A product | `observability/`     | Yes, on the laptop and in Grafana Cloud. Sixteen alerts, and one more in Grafana Cloud |
+| A place to run in production             | A product | `infra/` and `host/` | Yes, the host of phase 3                                                               |
+| A Kafka broker, with a user for each app | A product | `stack/`             | Yes                                                                                    |
+| A private file, such as a photo          | A product | `infra/deploy`       | Yes, for a product whose entry says `"files": true`                                    |
+| A runbook for every alert                | The owner | `docs/runbooks/`     | Yes, for every one                                                                     |
+| A way to retire a product for good       | The owner | `docs/runbooks/`     | Yes: [Retire a product](runbooks/retire-a-product.md)                                  |
 
 ## What a product does not have to do
 
@@ -18,14 +18,14 @@ A product keeps a short list of promises, which the handbook calls [the contract
 
 Everything else comes from here, with no line of setup in the product:
 
-| The product gets                        | Because                                                                       | Exists today                                    |
-| --------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------- |
-| Its address                             | The ingress reads the route from the labels in the product's own compose file | Yes                                             |
-| Its logs, traces and metrics in Grafana | One agent collects them from every container the same way                     | Yes                                             |
-| A place that catches its email          | The mail catcher takes whatever is sent to it on the laptop                   | Yes                                             |
-| Its dashboard                           | The dashboard asks the data which apps exist                                  | Yes                                             |
-| The standard alerts                     | Each rule covers every app at once                                            | Yes, fifteen                                    |
-| Its backups                             | The backup job finds a database by a label in the product's compose file      | Yes, every hour, and a restore test every month |
+| The product gets                        | Because                                                                       | Exists today                                                               |
+| --------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Its address                             | The ingress reads the route from the labels in the product's own compose file | Yes                                                                        |
+| Its logs, traces and metrics in Grafana | One agent collects them from every container the same way                     | Yes                                                                        |
+| A place that catches its email          | The mail catcher takes whatever is sent to it on the laptop                   | Yes                                                                        |
+| Its dashboards                          | Each dashboard asks the data which apps exist                                 | Yes: App for every app, and Browsers for a web app with browser monitoring |
+| The standard alerts                     | Each rule covers every app at once                                            | Yes, sixteen                                                               |
+| Its backups                             | The backup job finds a database by a label in the product's compose file      | Yes, every hour, and a restore test every month                            |
 
 ## Being served on the laptop
 
@@ -75,13 +75,20 @@ The product's entry in `infra/products.json` says `"files": true`, which lets th
 
 An app that sends its requests' numbers the standard way, which `@zigordev/otel` does for a TypeScript service, needs nothing more.
 
-| The app gets                           | Where                                                             | From when                                                           |
-| -------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
-| A place on the App dashboard           | Grafana, folder `zigordev`, dashboard App, in the list at the top | Its first request                                                   |
-| The alert "An app answers with errors" | Grafana, Alerting                                                 | More than 5% of its requests fail at the server for 5 minutes       |
-| The alert "An app is slow"             | Grafana, Alerting                                                 | Its slowest 5% of requests take longer than 1 second for 10 minutes |
+| The app gets                           | Where                                                                  | From when                                                                                        |
+| -------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A place on the App dashboard           | Grafana, folder `zigordev`, dashboard App, in the list at the top      | Its first request                                                                                |
+| The alert "An app answers with errors" | Grafana, Alerting                                                      | More than 5% of its requests fail at the server for 5 minutes                                    |
+| The alert "An app is slow"             | Grafana, Alerting                                                      | Its slowest 5% of requests take longer than 1 second for 10 minutes                              |
+| A place on the Browsers dashboard      | Grafana, folder `zigordev`, dashboard Browsers, in the list at the top | Its first visit, once its pages send [browser monitoring](../stack/README.md#browser-monitoring) |
 
 An app that sends and reads events through `@zigordev/events` gets two more, from the numbers that package reports, with no setup either: "Messages are stuck", when it has had messages waiting for 15 minutes and handled none, and "A message reached a dead-letter topic", when it set a message aside. The row Messages of the App dashboard shows both.
+
+A route that waits on purpose for an outside service, such as the CV's questions to Claude, would make "An app is slow" fire for nothing. It goes in `slowByDesign` in `observability/src/dashboards.ts`, and both the alert and the App dashboard's "Response time of the slowest 5%" leave it out.
+
+The Browsers dashboard shows what visitors' browsers send: the visits and pages opened, the browser errors, the browsers used, the app's own actions, and how fast its pages are, for three page loads in four, against Google's limits for good and poor. It opens on the last 7 days.
+
+An app with a monthly budget reports a gauge named `<product>.<area>.budget_spent`, from 0 when nothing is spent to 1 when the budget is spent, with the attribute `budget` that names it. It gets "A budget is nearly spent", a quiet alert, once more than 80% of a budget is spent, and the App dashboard's row Budgets shows the share. The CV's Ask reports one for its Claude budget, as `cv.ask.budget_spent`.
 
 An app that runs jobs through pg-boss gets "Jobs are waiting", when a queue has had jobs ready to start for 15 minutes. A live product gets "An app cannot be reached from outside", when its outside check has failed from every place for 5 minutes: no answer, an error, or an answer from another app.
 
