@@ -3,13 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   alerts,
+  budgetShareAllowed,
   cloudAlerts,
   freeLimitShareAllowed,
   oldestDumpAllowed,
   oldestRestoreTestAllowed,
   slowestAllowed,
 } from './alerts.ts';
-import { appPanels, freeLimits, platformPanels, usagePanels } from './dashboards.ts';
+import { appPanels, freeLimits, platformPanels, slowByDesign, usagePanels } from './dashboards.ts';
 import { lokiUid, severities } from './resources.ts';
 
 const runbookFolder = fileURLToPath(new URL('../../docs/runbooks/', import.meta.url));
@@ -27,7 +28,7 @@ function alert(uid: string) {
 }
 
 describe('the alerts', () => {
-  it('are fifteen, each with a name of its own', () => {
+  it('are sixteen, each with a name of its own', () => {
     expect(alerts.map((one) => one.uid)).toEqual([
       'app-answers-with-errors',
       'app-is-slow',
@@ -44,6 +45,7 @@ describe('the alerts', () => {
       'jobs-are-waiting',
       'mail-server-cannot-be-reached',
       'app-cannot-be-reached-from-outside',
+      'budget-is-nearly-spent',
     ]);
     expect(new Set(alerts.map((one) => one.title)).size).toBe(alerts.length);
   });
@@ -142,9 +144,48 @@ describe('an app that is slow', () => {
   it('means its slowest 5% of requests took longer than the limit, for 10 minutes', () => {
     expect(slowestAllowed).toBe(1);
     expect(one.expr).toBe(
-      'histogram_quantile(0.95, sum by (service_name, le) (rate(http_server_request_duration_seconds_bucket{service_name!="traefik"}[5m]))) > 1'
+      'histogram_quantile(0.95, sum by (service_name, le) (rate(http_server_request_duration_seconds_bucket{service_name!="traefik"}[5m]) unless on (service_name, http_route) (http_server_request_duration_seconds_bucket{service_name="cv-api", http_route="/api/v1/questions"}))) > 1'
     );
     expect(one.for).toBe('10m');
+  });
+
+  it("leaves out the routes that wait on purpose for an outside service, such as Ask's questions to Claude", () => {
+    expect(slowByDesign).toEqual([{ app: 'cv-api', route: '/api/v1/questions' }]);
+    for (const slow of slowByDesign) {
+      expect(one.expr).toContain(`service_name="${slow.app}", http_route="${slow.route}"`);
+    }
+  });
+
+  it('still covers every other route of every app, and every route of the app that has one left out', () => {
+    expect(one.expr).toContain(
+      'rate(http_server_request_duration_seconds_bucket{service_name!="traefik"}[5m])'
+    );
+    expect(one.expr).toContain('unless on (service_name, http_route)');
+  });
+});
+
+describe('a budget that is nearly spent', () => {
+  const one = alert('budget-is-nearly-spent');
+
+  it('means an app has spent more than 80% of a monthly budget, as its own gauge says', () => {
+    expect(budgetShareAllowed).toBe(0.8);
+    expect(one.expr).toBe('max by (service_name, budget) ({__name__=~".+_budget_spent"}) > 0.8');
+    expect(one.summary).toContain('more than 80%');
+  });
+
+  it('is one rule for every app whose gauge ends in _budget_spent, and names the app and the budget', () => {
+    expect(one.summary).toContain('{{ $labels.service_name }}');
+    expect(one.summary).toContain('{{ $labels.budget }}');
+  });
+
+  it('fires at once, and does not wake the owner', () => {
+    expect(one.for).toBe('0s');
+    expect(one.wakes).toBe(false);
+  });
+
+  it("opens the panel of the app's budgets on the App dashboard", () => {
+    expect(one.dashboard).toBe('app');
+    expect(one.panel).toBe(appPanels.budgets);
   });
 });
 

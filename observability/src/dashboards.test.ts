@@ -1,5 +1,6 @@
 import type * as dashboard from '@grafana/grafana-foundation-sdk/dashboard';
 import { describe, expect, it } from 'vitest';
+import { browserPanels, browsersDashboard, vitals } from './browsers.ts';
 import {
   appDashboard,
   appPanels,
@@ -46,12 +47,14 @@ const app = appDashboard();
 const platform = platformDashboard();
 const usage = usageDashboard();
 const measures = measuresDashboard();
+const browsers = browsersDashboard();
 
 describe.each([
   ['app', app, appPanels],
   ['platform', platform, platformPanels],
   ['usage', usage, usagePanels],
   ['measures', measures, measurePanels],
+  ['browsers', browsers, browserPanels],
 ] as const)('the %s dashboard', (uid, model, ids) => {
   it('has a fixed name in Grafana, so a link to it never breaks', () => {
     expect(model.uid).toBe(uid);
@@ -94,6 +97,11 @@ describe.each([
       'outcome',
       'product',
       'probe',
+      'budget',
+      'app_name',
+      'browser_name',
+      'event_name',
+      'type',
     ];
     for (const query of queries(model)) {
       for (const label of grouped(query)) {
@@ -107,6 +115,7 @@ describe.each([
   ['app', app],
   ['platform', platform],
   ['usage', usage],
+  ['browsers', browsers],
 ] as const)('the %s dashboard, which is made only of questions,', (_uid, model) => {
   it('asks a question in every panel', () => {
     for (const panel of panels(model)) {
@@ -134,7 +143,7 @@ describe('the app dashboard', () => {
     }
   });
 
-  it('shows what the plan asks for: whether it is up, its version, requests, failures, response times, events, errors, messages and jobs', () => {
+  it('shows what the plan asks for: whether it is up, its version, requests, failures, response times, events, errors, messages, jobs and budgets', () => {
     expect(rows(app)).toEqual([
       'Now',
       'Requests',
@@ -142,6 +151,7 @@ describe('the app dashboard', () => {
       'Logs and events',
       'Messages',
       'Jobs',
+      'Budgets',
     ]);
     expect(panels(app).map((panel) => panel.title)).toEqual([
       'Copies reporting',
@@ -159,7 +169,23 @@ describe('the app dashboard', () => {
       'Messages waiting, by topic',
       'Messages set aside, by topic',
       'Jobs ready to start, by queue',
+      'Share of each monthly budget spent',
     ]);
+  });
+
+  it("shows the share of each monthly budget the app has spent, from any gauge of the app's whose name ends in _budget_spent", () => {
+    expect(question(app, appPanels.budgets)).toBe(
+      'max by (budget) ({__name__=~".+_budget_spent", service_name="$app"})'
+    );
+  });
+
+  it('leaves the routes that wait on purpose out of the response time of the slowest 5%, as the alert does, and says so', () => {
+    expect(question(app, appPanels.slowest)).toBe(
+      'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="$app"}[5m]) unless on (service_name, http_route) (http_server_request_duration_seconds_bucket{service_name="cv-api", http_route="/api/v1/questions"})))'
+    );
+    const slowest = panels(app).find((panel) => panel.id === appPanels.slowest);
+    expect(slowest?.description).toContain('Claude');
+    expect(question(app, appPanels.times)).not.toContain('unless');
   });
 
   it("shows the app's jobs that are ready to start, from pg-boss's own count", () => {
@@ -279,5 +305,141 @@ describe('the usage dashboard', () => {
       expect(limit.used).toMatch(/^grafanacloud_org_/);
       expect(limit.included).toMatch(/^grafanacloud_org_\w*included\w*$/);
     }
+  });
+});
+
+describe('the browsers dashboard', () => {
+  const app = 'source="browser", app_name="$app"';
+
+  it('lets the reader pick the app, from the apps whose pages send browser monitoring', () => {
+    expect(browsers.title).toBe('Browsers');
+    expect(browsers.templating?.list).toHaveLength(1);
+    expect(browsers.templating?.list?.[0]).toEqual(
+      expect.objectContaining({
+        name: 'app',
+        label: 'App',
+        type: 'query',
+        datasource: { type: 'loki', uid: 'loki' },
+        query: 'label_values({source="browser"}, app_name)',
+      })
+    );
+  });
+
+  it("reads only the picked app's browser lines, from Loki", () => {
+    for (const panel of panels(browsers)) {
+      expect(panel.datasource, panel.title).toEqual({ type: 'loki', uid: 'loki' });
+    }
+    for (const query of queries(browsers)) {
+      expect(query).toContain(app);
+    }
+  });
+
+  it('shows what the owner asked for on 2026-12-26: visits, speed and browser errors', () => {
+    expect(rows(browsers)).toEqual(['Now', 'Visits', 'Speed', 'Errors']);
+    expect(panels(browsers).map((panel) => panel.title)).toEqual([
+      'Visits',
+      'Pages opened',
+      'Browser errors',
+      'Visits by browser',
+      'Visits and pages opened',
+      "The app's own actions",
+      'Main content shown (LCP)',
+      'Answer to a tap (INP)',
+      'Page moving about (CLS)',
+      "Server's first byte (TTFB)",
+      'Speed over time, for three page loads in four',
+      'Browser errors, by type',
+      'The latest browser errors',
+    ]);
+    for (const panel of panels(browsers).filter((one) => one.type === 'stat')) {
+      expect(panel.description, panel.title).not.toBe('');
+    }
+  });
+
+  it('counts a visit when it starts, and a page each time one opens, in full or through a link inside the site', () => {
+    expect(question(browsers, browserPanels.visits)).toBe(
+      `sum(count_over_time({${app}, kind="event"} | logfmt | event_name="session_start" [$__range])) or vector(0)`
+    );
+    expect(question(browsers, browserPanels.pages)).toBe(
+      `sum(count_over_time({${app}, kind="event"} | logfmt | event_name=~"faro[.](performance[.])?navigation" [$__range])) or vector(0)`
+    );
+  });
+
+  it("measures speed as Google does, by the value three page loads in four stay under, coloured by Google's limits", () => {
+    expect(vitals.map((vital) => [vital.measure, vital.good, vital.poor])).toEqual([
+      ['lcp', 2500, 4000],
+      ['inp', 200, 500],
+      ['cls', 0.1, 0.25],
+      ['ttfb', 800, 1800],
+    ]);
+    for (const vital of vitals) {
+      const panel = panels(browsers).find((one) => one.id === vital.panel);
+      expect(question(browsers, vital.panel)).toBe(
+        `quantile_over_time(0.75, {${app}, kind="measurement"} |= "${vital.measure}=" | logfmt | ${vital.measure}!="" | unwrap ${vital.measure} | __error__="" [$__range]) by (app_name)`
+      );
+      expect(panel?.fieldConfig?.defaults?.thresholds?.steps?.map((step) => step.value)).toEqual([
+        null,
+        vital.good,
+        vital.poor,
+      ]);
+    }
+  });
+
+  it("shows the app's own actions, and leaves out Faro's own events", () => {
+    expect(question(browsers, browserPanels.actions)).toBe(
+      `sum by (event_name) (count_over_time({${app}, kind="event"} | logfmt | event_name!~"faro[.].+|session_.+" [$__auto]))`
+    );
+  });
+
+  it('shows the browser errors by type, and the latest of them in full', () => {
+    expect(question(browsers, browserPanels.errorsByType)).toBe(
+      `sum by (type) (count_over_time({${app}, kind="exception"} | logfmt [$__auto]))`
+    );
+    expect(question(browsers, browserPanels.latestErrors)).toBe(`{${app}, kind="exception"}`);
+  });
+
+  it('opens on the last 7 days, because visits are few and Grafana keeps the lines 14 days', () => {
+    expect(browsers.time).toEqual({ from: 'now-7d', to: 'now' });
+  });
+});
+
+describe.each([
+  ['app', app],
+  ['platform', platform],
+  ['browsers', browsers],
+] as const)('the charts of the %s dashboard', (_uid, model) => {
+  it('show their legend under the chart, so a reader on a phone can tell the lines apart without a pointer', () => {
+    const charts = panels(model).filter((panel) => panel.type === 'timeseries');
+    expect(charts.length).toBeGreaterThan(0);
+    for (const chart of charts) {
+      expect(chart.options?.legend, chart.title).toEqual(
+        expect.objectContaining({ showLegend: true, displayMode: 'list', placement: 'bottom' })
+      );
+    }
+  });
+});
+
+describe('the counts of the browsers dashboard', () => {
+  it('show visits and pages in a plain colour, because no number of visits is good or bad', () => {
+    for (const id of [browserPanels.visits, browserPanels.pages, browserPanels.browsers]) {
+      const panel = panels(browsers).find((one) => one.id === id);
+      expect(panel?.options?.colorMode, panel?.title).toBe('none');
+    }
+  });
+
+  it('turn browser errors orange from the first one', () => {
+    const panel = panels(browsers).find((one) => one.id === browserPanels.errors);
+    expect(panel?.fieldConfig?.defaults?.thresholds?.steps).toEqual([
+      { value: null, color: 'green' },
+      { value: 1, color: 'orange' },
+    ]);
+  });
+
+  it('show one number for each browser, named after it', () => {
+    const panel = panels(browsers).find((one) => one.id === browserPanels.browsers);
+    expect(panel?.options?.reduceOptions).toEqual(expect.objectContaining({ values: true }));
+    expect(panel?.targets?.[0]).toEqual(
+      expect.objectContaining({ legendFormat: '{{browser_name}}' })
+    );
   });
 });

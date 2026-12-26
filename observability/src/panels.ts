@@ -23,7 +23,7 @@ export interface Source {
 
 export const metrics: Source = { type: 'prometheus', uid: prometheusUid };
 export const usage: Source = { type: 'prometheus', uid: usageUid };
-const lines: Source = { type: 'loki', uid: lokiUid };
+export const lines: Source = { type: 'loki', uid: lokiUid };
 
 function refId(index: number): string {
   return String.fromCharCode(65 + index);
@@ -34,9 +34,10 @@ export function number(
   title: string,
   unit: string,
   expr: string,
-  source: Source = metrics
+  source: Source = metrics,
+  description?: string
 ): Panel {
-  return new stat.PanelBuilder()
+  const panel = new stat.PanelBuilder()
     .id(id)
     .title(title)
     .datasource(source)
@@ -44,6 +45,10 @@ export function number(
     .height(4)
     .span(6)
     .withTarget(new prometheus.DataqueryBuilder().expr(expr).instant().refId('A'));
+  if (description !== undefined) {
+    panel.description(description);
+  }
+  return panel;
 }
 
 export function name(id: number, title: string, expr: string, legend: string): Panel {
@@ -59,6 +64,13 @@ export function name(id: number, title: string, expr: string, legend: string): P
     );
 }
 
+function legend(): common.VizLegendOptionsBuilder {
+  return new common.VizLegendOptionsBuilder()
+    .showLegend(true)
+    .displayMode(common.LegendDisplayMode.List)
+    .placement(common.LegendPlacement.Bottom);
+}
+
 export function overTime(
   id: number,
   title: string,
@@ -71,6 +83,7 @@ export function overTime(
     .title(title)
     .datasource(source)
     .unit(unit)
+    .legend(legend())
     .height(8)
     .span(12);
   queries.forEach((query, index) => {
@@ -84,12 +97,18 @@ export function overTime(
   return panel;
 }
 
-export function linesOverTime(id: number, title: string, queries: readonly Query[]): Panel {
+export function linesOverTime(
+  id: number,
+  title: string,
+  queries: readonly Query[],
+  unit = 'short'
+): Panel {
   const panel = new timeseries.PanelBuilder()
     .id(id)
     .title(title)
     .datasource(lines)
-    .unit('short')
+    .unit(unit)
+    .legend(legend())
     .height(8)
     .span(12);
   queries.forEach((query, index) => {

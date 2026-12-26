@@ -1,5 +1,14 @@
 import * as dashboard from '@grafana/grafana-foundation-sdk/dashboard';
-import { linesOverTime, logLines, name, number, overTime, type Panel, usage } from './panels.ts';
+import {
+  linesOverTime,
+  logLines,
+  metrics,
+  name,
+  number,
+  overTime,
+  type Panel,
+  usage,
+} from './panels.ts';
 import { prometheusUid } from './resources.ts';
 
 export interface Row {
@@ -25,6 +34,7 @@ export const appPanels = {
   waiting: 13,
   setAside: 14,
   jobsReady: 15,
+  budgets: 16,
 } as const;
 
 export const platformPanels = {
@@ -127,6 +137,29 @@ export const brokerAnswers = 'max(probe_success{job="kafka"})';
 export const mailServerAnswers = 'max by (service_name) (notifications_provider_up)';
 export const outsideChecksPass = 'max by (product) (probe_success{product!=""})';
 
+export interface SlowRoute {
+  readonly app: string;
+  readonly route: string;
+}
+
+export const slowByDesign: readonly SlowRoute[] = [{ app: 'cv-api', route: '/api/v1/questions' }];
+
+export function withoutSlowByDesign(rates: string): string {
+  if (slowByDesign.length === 0) {
+    return rates;
+  }
+  const routes = slowByDesign
+    .map(
+      (slow) =>
+        `http_server_request_duration_seconds_bucket{service_name="${slow.app}", http_route="${slow.route}"}`
+    )
+    .join(' or ');
+  return `${rates} unless on (service_name, http_route) (${routes})`;
+}
+
+const budgetGauges = '__name__=~".+_budget_spent"';
+export const budgetsSpent = `max by (service_name, budget) ({${budgetGauges}})`;
+
 const one = 'service_name="$app"';
 const requests = `http_server_request_duration_seconds_count{${one}`;
 const buckets = `http_server_request_duration_seconds_bucket{${one}}`;
@@ -168,7 +201,9 @@ export function appRows(): Row[] {
           appPanels.slowest,
           'Response time of the slowest 5%',
           's',
-          `histogram_quantile(0.95, sum by (le) (rate(${buckets}[5m])))`
+          `histogram_quantile(0.95, sum by (le) (${withoutSlowByDesign(`rate(${buckets}[5m])`)}))`,
+          metrics,
+          'Leaves out the requests that wait on purpose for an outside service, such as a question to Claude, as the alert "An app is slow" does. The row Response times shows every request.'
         ),
       ],
     },
@@ -248,6 +283,17 @@ export function appRows(): Row[] {
           {
             expr: `max by (messaging_destination_name) (pgboss_queue_jobs{${one}, pgboss_job_state="ready"})`,
             legend: '{{messaging_destination_name}}',
+          },
+        ]),
+      ],
+    },
+    {
+      title: 'Budgets',
+      panels: [
+        overTime(appPanels.budgets, 'Share of each monthly budget spent', 'percentunit', [
+          {
+            expr: `max by (budget) ({${budgetGauges}, ${one}})`,
+            legend: '{{budget}}',
           },
         ]),
       ],
