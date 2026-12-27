@@ -5,7 +5,6 @@ import { oldestDumpAllowed, oldestRestoreTestAllowed } from './alerts.ts';
 import { lastRestoreTestAge, newestDumpAge } from './dashboards.ts';
 import {
   howEachIsMeasured,
-  type Later,
   type Live,
   type Measured,
   measurePanels,
@@ -60,11 +59,9 @@ function targetOf(id: number): Target {
 
 function readings<K extends Target['reading']['kind']>(
   kind: K
-): (Target & { readonly reading: Extract<Live | Measured | Later, { kind: K }> })[] {
+): (Target & { readonly reading: Extract<Live | Measured, { kind: K }> })[] {
   return targets.filter(
-    (
-      target
-    ): target is Target & { readonly reading: Extract<Live | Measured | Later, { kind: K }> } =>
+    (target): target is Target & { readonly reading: Extract<Live | Measured, { kind: K }> } =>
       target.reading.kind === kind
   );
 }
@@ -101,6 +98,8 @@ describe('the measures dashboard', () => {
         { value: 0, color: 'green' },
         { value: target.redFrom, color: 'red' },
       ]);
+      const options = panelOf(target.panel).options as { colorMode?: string };
+      expect(options.colorMode, target.title).toBe('background');
     }
   });
 
@@ -117,7 +116,7 @@ describe('the measures dashboard', () => {
     }
   });
 
-  it('shows any other measured target as its last measurement, under the date it was taken', () => {
+  it('shows any other target as its last measurement, under the date it was taken', () => {
     const today = new Date().toISOString().slice(0, 10);
     for (const target of readings('measured')) {
       const { value, on } = target.reading;
@@ -128,17 +127,6 @@ describe('the measures dashboard', () => {
       expect(on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(new Date(`${on}T00:00:00Z`).toISOString().slice(0, 10)).toBe(on);
       expect(on <= today, target.title).toBe(true);
-    }
-  });
-
-  it('names the step that measures a target nobody has measured yet, and does not paint it green', () => {
-    const later = readings('later');
-    expect(later.map((target) => target.reading.step)).toEqual(['7.3']);
-    for (const target of later) {
-      const panel = panelOf(target.panel);
-      expect(panel.targets ?? []).toEqual([]);
-      expect(panel.fieldConfig?.defaults?.noValue).toBe(`Measured in step ${target.reading.step}`);
-      expect((panel.options as { colorMode?: string }).colorMode).toBe('none');
     }
   });
 
@@ -177,10 +165,18 @@ describe('the measures dashboard', () => {
     expect(content).toContain('https://github.com/zigordev/platform/blob/main/docs/measures.md');
   });
 
-  it('has a page in docs that says how to measure each target again', () => {
+  it('has a page in docs that names each target, whether it is live or recorded, and when it was recorded', () => {
     const page = repoFile('docs/measures.md');
+    const table = page.split('\n').map((line) => line.split('|').map((cell) => cell.trim()));
     for (const target of targets) {
-      expect(page, target.title).toContain(target.title);
+      const row = table.find((cells) => cells[1] === String(target.panel));
+      const read = target.reading.kind === 'live' ? 'Live' : 'Recorded';
+      expect(row?.slice(3, 5), target.title).toEqual([target.title, read]);
+    }
+    for (const target of readings('measured')) {
+      const heading = `${target.panel}. ${target.title}\n`;
+      const section = page.split('\n## ').find((part) => part.startsWith(heading));
+      expect(section, target.title).toContain(`On ${target.reading.on} `);
     }
   });
 });

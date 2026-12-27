@@ -1,20 +1,20 @@
 # Measure the nine targets
 
-The plan sets nine targets for the platform. The dashboard Measures in Grafana, folder `zigordev`, shows each one as a number: green while it holds, and red when it does not. Two of them read the platform's numbers live. Six show their last measurement, under the date it was taken. One waits for the step of the plan that measures it, and says so. A tenth, a merge that reaches production in under 10 minutes, was dropped on 2026-12-23, as [toolkit's record 0097](https://github.com/zigordev/toolkit/blob/main/docs/adr/0097-the-time-from-a-merge-to-production-is-not-a-target.md) says.
+The plan sets nine targets for the platform. The dashboard Measures in Grafana, folder `zigordev`, shows each one as a number: green while it holds, and red when it does not. Two of them read the platform's numbers live. Seven show their last measurement, under the date it was taken. A tenth, a merge that reaches production in under 10 minutes, was dropped on 2026-12-23, as [toolkit's record 0097](https://github.com/zigordev/toolkit/blob/main/docs/adr/0097-the-time-from-a-merge-to-production-is-not-a-target.md) says.
 
-This page says how each target is measured, and how to take a recorded one again. The numbers live in `observability/src/measures.ts`. To record a new measurement, change the target's `value` and `on` there, and its `how` when the numbers in it changed. The dashboard reaches Grafana Cloud with the next push, which waits for the owner's approval.
+This page says how each target is measured, and how to take a recorded one again. The numbers live in `observability/src/measures.ts`. To record a new measurement, change the target's `value` and `on` there, its `how` when the numbers in it changed, and its section here. The dashboard reaches Grafana Cloud with the next push, which waits for the owner's approval.
 
-| #   | Target                                                                                                              | On the dashboard          | Read                   |
-| --- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------- |
-| 1   | The full check on the laptop takes under 10 minutes                                                                 | Laptop check              | Recorded               |
-| 2   | A deploy needs no step by hand                                                                                      | Deploy steps by hand      | Recorded               |
-| 3   | A failed deploy rolls back by itself, with no failed request                                                        | Rollback: failed requests | Recorded               |
-| 4   | A new product runs on the laptop within 1 hour of starting from the template, with no change to toolkit or platform | Template to new product   | When step 7.3 makes CV |
-| 5   | At most 1 hour of data is lost in the worst case                                                                    | Worst data loss, 7 days   | Live                   |
-| 6   | The host is rebuilt from nothing, with every app running, within 1 hour                                             | Host rebuild              | Recorded               |
-| 7   | The newest backup is restored and checked every month                                                               | Restore test age          | Live                   |
-| 8   | Every rule names the check that enforces it                                                                         | Rules without a check     | Recorded               |
-| 9   | The monthly bill stays within the budget for the size of the platform                                               | Last month's AWS bill     | Recorded               |
+| #   | Target                                                                                                              | On the dashboard          | Read     |
+| --- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | -------- |
+| 1   | The full check on the laptop takes under 10 minutes                                                                 | Laptop check              | Recorded |
+| 2   | A deploy needs no step by hand                                                                                      | Deploy steps by hand      | Recorded |
+| 3   | A failed deploy rolls back by itself, with no failed request                                                        | Rollback: failed requests | Recorded |
+| 4   | A new product runs on the laptop within 1 hour of starting from the template, with no change to toolkit or platform | Template to new product   | Recorded |
+| 5   | At most 1 hour of data is lost in the worst case                                                                    | Worst data loss, 7 days   | Live     |
+| 6   | The host is rebuilt from nothing, with every app running, within 1 hour                                             | Host rebuild              | Recorded |
+| 7   | The newest backup is restored and checked every month                                                               | Restore test age          | Live     |
+| 8   | Every rule names the check that enforces it                                                                         | Rules without a check     | Recorded |
+| 9   | The monthly bill stays within the budget for the size of the platform                                               | Last month's AWS bill     | Recorded |
 
 Take a recorded one again when what it measures changes, and at least once a month. Each section below says how.
 
@@ -50,7 +50,13 @@ To take it again, run the drill in the [rollback runbook](runbooks/rollback.md).
 
 ## 4. Template to new product
 
-The time from starting a new product from the template to the product running on the laptop, with no change to toolkit or platform. Nobody has measured it yet. Step 7.3 measures it when the CV product is made with the skill `new-product`. Until then the panel says `Measured in step 7.3`.
+The time from starting a new product from the template to the product answering on the laptop, with no change to toolkit or platform.
+
+On 2026-12-22 the CV took 859 s, 14 minutes 19 seconds. The copy was made by hand, as the skill `new-product` said that day. The work started at 09:33:17 UTC, and the product answered on the laptop at 09:47:36.
+
+Since toolkit v1.115.0 one command makes the copy, as [New products](https://github.com/zigordev/toolkit/blob/main/docs/handbook/new-products.md) says. On 2026-12-27 a throwaway product needed less than 3 minutes from that command to the end of `pnpm check` and `pnpm check:contract`.
+
+To take it again, time the next product, from the start of the skill's part "The repo and the copy" to the moment `http://<name>.localhost` shows its first page. Between two products, do the same with a throwaway one, without a repo on GitHub, and delete it afterwards.
 
 ## 5. Worst data loss, 7 days
 
