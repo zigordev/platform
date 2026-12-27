@@ -30,12 +30,6 @@ export interface Measured {
   readonly how: string;
 }
 
-export interface Later {
-  readonly kind: 'later';
-  readonly step: string;
-  readonly how: string;
-}
-
 export interface Target {
   readonly panel: number;
   readonly title: string;
@@ -43,7 +37,7 @@ export interface Target {
   readonly unit: string;
   readonly decimals?: number;
   readonly redFrom: number;
-  readonly reading: Live | Measured | Later;
+  readonly reading: Live | Measured;
 }
 
 export const monthlyBudgetUsd = 45;
@@ -97,9 +91,10 @@ export const targets: readonly Target[] = [
     unit: 's',
     redFrom: 60 * 60,
     reading: {
-      kind: 'later',
-      step: '7.3',
-      how: 'Step 7.3 measures it, when the CV product is made from the template.',
+      kind: 'measured',
+      value: 859,
+      on: '2026-12-22',
+      how: 'The CV, copied from the template by hand. The work started at 09:33:17 UTC, and the product answered on the laptop at 09:47:36. Since toolkit v1.115.0 one command makes the copy, as [New products](https://github.com/zigordev/toolkit/blob/main/docs/handbook/new-products.md) says.',
     },
   },
   {
@@ -174,19 +169,11 @@ function state(target: Target): string {
       return 'Live.';
     case 'measured':
       return `Measured on ${target.reading.on}.`;
-    case 'later':
-      return 'Not measured yet.';
   }
 }
 
 function panel(target: Target): Panel {
   const { reading } = target;
-  const query =
-    reading.kind === 'live'
-      ? { expr: reading.expr, legend: 'Live' }
-      : reading.kind === 'measured'
-        ? { expr: `vector(${reading.value})`, legend: `Measured ${reading.on}` }
-        : undefined;
   return goal({
     id: target.panel,
     title: target.title,
@@ -194,8 +181,10 @@ function panel(target: Target): Panel {
     unit: target.unit,
     ...(target.decimals === undefined ? {} : { decimals: target.decimals }),
     redFrom: target.redFrom,
-    ...(query === undefined ? {} : { query }),
-    noValue: reading.kind === 'later' ? `Measured in step ${reading.step}` : 'No data',
+    query:
+      reading.kind === 'live'
+        ? { expr: reading.expr, legend: 'Live' }
+        : { expr: `vector(${reading.value})`, legend: `Measured ${reading.on}` },
   });
 }
 

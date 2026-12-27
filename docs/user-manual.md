@@ -96,7 +96,7 @@ The Platform dashboard shows the machine, the ingress, who is reporting, the bac
 
 Each alert links [its runbook](runbooks/README.md), and opens the panel that shows the problem. In production each alert reaches the owner's phone and email. Six sound even when the phone is on silent: an app that cannot be reached from outside or answers with errors, a backup that is too old, the host filling up, the Kafka broker down and telemetry gone silent. On the laptop the rules run and notify nobody.
 
-The Measures dashboard shows the plan's nine targets for the platform, each as one number: green while it holds, and red when it does not. Two read the platform's numbers live, the age of the backups and of the restore test. The others show their last measurement under its date, or the step of the plan that will measure them. [Measure the nine targets](measures.md) says how each is measured, and how to take one again.
+The Measures dashboard shows the plan's nine targets for the platform, each as one number: green while it holds, and red when it does not. Two read the platform's numbers live, the age of the backups and of the restore test. The others show their last measurement under its date. [Measure the nine targets](measures.md) says how each is measured, and how to take one again.
 
 A panel or an alert for what only one app knows is added here too, as one entry that covers every app, the way the notifications service's are.
 

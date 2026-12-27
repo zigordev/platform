@@ -136,8 +136,7 @@ export interface Goal {
   readonly unit: string;
   readonly decimals?: number;
   readonly redFrom: number;
-  readonly query?: Query;
-  readonly noValue: string;
+  readonly query: Query;
 }
 
 export function goal(spec: Goal): Panel {
@@ -147,11 +146,9 @@ export function goal(spec: Goal): Panel {
     .description(spec.description)
     .datasource(metrics)
     .unit(spec.unit)
-    .noValue(spec.noValue)
+    .noValue('No data')
     .textMode(common.BigValueTextMode.ValueAndName)
-    .colorMode(
-      spec.query === undefined ? common.BigValueColorMode.None : common.BigValueColorMode.Background
-    )
+    .colorMode(common.BigValueColorMode.Background)
     .graphMode(common.BigValueGraphMode.None)
     .text(new common.VizTextDisplayOptionsBuilder().titleSize(14))
     .thresholds(
@@ -162,18 +159,16 @@ export function goal(spec: Goal): Panel {
       ])
     )
     .height(5)
-    .span(6);
-  if (spec.decimals !== undefined) {
-    panel.decimals(spec.decimals);
-  }
-  if (spec.query !== undefined) {
-    panel.withTarget(
+    .span(6)
+    .withTarget(
       new prometheus.DataqueryBuilder()
         .expr(spec.query.expr)
         .legendFormat(spec.query.legend)
         .instant()
         .refId('A')
     );
+  if (spec.decimals !== undefined) {
+    panel.decimals(spec.decimals);
   }
   return panel;
 }
