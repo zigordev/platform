@@ -19,5 +19,14 @@
       "repoId": 1506890682
     },
     "files": true
+  },
+  "gpool": {
+    "description": "A football pool for friends, families and offices, a web app with its API",
+    "live": false,
+    "memory": 896,
+    "deploy": {
+      "repo": "gpool",
+      "repoId": 1515097849
+    }
   }
 }

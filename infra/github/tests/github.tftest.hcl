@@ -144,8 +144,8 @@ run "a_repo_that_deploys_does_so_from_main_only_through_the_environment_producti
   command = plan
 
   assert {
-    condition     = toset(keys(github_repository_environment.production)) == toset(["platform", "notifications", "cv"])
-    error_message = "Only a repo that deploys has the environment production: platform for the shared services, notifications and the CV."
+    condition     = toset(keys(github_repository_environment.production)) == toset(["platform", "notifications", "cv", "gpool"])
+    error_message = "Only a repo that deploys has the environment production: platform for the shared services, notifications, the CV and Gpool."
   }
 
   assert {

@@ -32,6 +32,10 @@ locals {
       description = "The CV, a web app with its API, made from the product template"
       deploys     = true
     }
+    gpool = {
+      description = "A football pool for friends, families and offices"
+      deploys     = true
+    }
   }
 
   required_check = {
