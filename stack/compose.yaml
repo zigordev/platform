@@ -500,6 +500,16 @@ services:
         allow cv-api Read topic notifications.outcomes.cv-api
         allow cv-api Write topic notifications.outcomes.cv-api.dead-letter
         allow cv-api Read group cv-api. prefixed
+        topic notifications.requests.gpool-api 1
+        topic notifications.requests.gpool-api.dead-letter 1
+        topic notifications.outcomes.gpool-api 1
+        topic notifications.outcomes.gpool-api.dead-letter 1
+        allow notifications-api Write topic notifications.requests.gpool-api.dead-letter
+        user gpool-api
+        allow gpool-api Write topic notifications.requests.gpool-api
+        allow gpool-api Read topic notifications.outcomes.gpool-api
+        allow gpool-api Write topic notifications.outcomes.gpool-api.dead-letter
+        allow gpool-api Read group gpool-api. prefixed
     tmpfs:
       - /tmp
       - /opt/kafka/logs:uid=1000,gid=1000

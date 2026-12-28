@@ -10,12 +10,12 @@ run "the_shared_services_and_each_product_with_a_repo_deploy" {
   command = plan
 
   assert {
-    condition     = toset(keys(aws_ssm_document.deploy)) == toset(["platform", "notifications", "cv"])
-    error_message = "The shared services deploy, and so do notifications and the CV, whose entries name their repos."
+    condition     = toset(keys(aws_ssm_document.deploy)) == toset(["platform", "notifications", "cv", "gpool"])
+    error_message = "The shared services deploy, and so do notifications, the CV and Gpool, whose entries name their repos."
   }
 
   assert {
-    condition     = toset(keys(aws_iam_role.deploy)) == toset(["platform", "notifications", "cv"])
+    condition     = toset(keys(aws_iam_role.deploy)) == toset(["platform", "notifications", "cv", "gpool"])
     error_message = "A role exists only for a target that deploys."
   }
 
@@ -27,6 +27,11 @@ run "the_shared_services_and_each_product_with_a_repo_deploy" {
   assert {
     condition     = nonsensitive(jsondecode(aws_iam_role.deploy["cv"].assume_role_policy)).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:zigordev@261390829/cv@1506890682:environment:production"
     error_message = "The CV's role trusts the environment production of its own repo."
+  }
+
+  assert {
+    condition     = nonsensitive(jsondecode(aws_iam_role.deploy["gpool"].assume_role_policy)).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:zigordev@261390829/gpool@1515097849:environment:production"
+    error_message = "Gpool's role trusts the environment production of its own repo."
   }
 
   assert {
@@ -175,6 +180,7 @@ run "the_host_reads_only_what_each_target_names_and_keeps_the_records" {
       "arn:aws:ssm:eu-west-1:123456789012:parameter/platform/KAFKA_ADMIN_PASSWORD",
       "arn:aws:ssm:eu-west-1:123456789012:parameter/platform/KAFKA_SETUP_PASSWORD",
       "arn:aws:ssm:eu-west-1:123456789012:parameter/cv/KAFKA_PASSWORD",
+      "arn:aws:ssm:eu-west-1:123456789012:parameter/gpool/KAFKA_PASSWORD",
       "arn:aws:ssm:eu-west-1:123456789012:parameter/notifications/KAFKA_PASSWORD",
       "arn:aws:ssm:eu-west-1:123456789012:parameter/shop/*",
     ])
