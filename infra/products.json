@@ -28,5 +28,9 @@
       "repo": "gpool",
       "repoId": 1515097849
     }
+  },
+  "kini": {
+    "description": "A football quiniela that a group of friends plays as a team, a web app with its API",
+    "live": false
   }
 }

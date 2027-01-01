@@ -36,6 +36,10 @@ locals {
       description = "A football pool for friends, families and offices"
       deploys     = true
     }
+    kini = {
+      description = "A football quiniela that a group of friends plays as a team"
+      deploys     = false
+    }
   }
 
   required_check = {

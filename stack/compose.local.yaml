@@ -54,6 +54,7 @@ services:
         allow template-api Read group template-api. prefixed
       KAFKA_PASSWORD_CV_API: local-only-cv-api
       KAFKA_PASSWORD_GPOOL_API: local-only-gpool-api
+      KAFKA_PASSWORD_KINI_API: local-only-kini-api
       KAFKA_PASSWORD_NOTIFICATIONS_API: local-only-notifications-api
       KAFKA_PASSWORD_TEMPLATE_API: local-only-template-api
 

@@ -60,8 +60,9 @@ Each product deploys itself on every merge to its own `main`, as the deploy targ
 | `notifications` | `notifications-api`, the job `notifications-api-migrate`, `notifications-postgres` | `https://notifications.zigordev.com`, only for `/health` and its API docs |
 | `cv`            | `cv-web`, `cv-api`, the job `cv-api-migrate`, `cv-postgres`                        | `https://cv.zigordev.com`                                                 |
 | `gpool`         | `gpool-web`, `gpool-api`, the job `gpool-api-migrate`, `gpool-postgres`            | `https://gpool.zigordev.com`, from its first deploy on                    |
+| `kini`          | `kini-web`, `kini-api`, the job `kini-api-migrate`, `kini-postgres`                | `https://kini.zigordev.com`, from its first deploy on                     |
 
-The shared services may use 1,616 MiB and the products 2,048 MiB, of the 3,823 MiB that the host has, so 159 MiB are free. These are the memory limits of the containers that stay up, and with the template's limits a product takes 896 MiB. So the next product needs smaller limits or a bigger host, and the owner chooses which. A new product has to fit, as [record 0044](adr/0044-the-memory-limits-of-everything-on-the-host-fit-its-memory.md) says, and a test holds these numbers.
+The shared services may use 1,616 MiB and the products 2,048 MiB, of the 3,823 MiB that the host has, so 159 MiB are free. These are the memory limits of the containers that stay up, and with the template's limits a product takes 896 MiB. So `kini` has no place on the host yet: its entry names no deploy target, and these numbers leave it out. On 2027-01-01 the owner chose to give it one shortly before it goes live, in a change of its own, with a bigger host or smaller limits. A new product has to fit, as [record 0044](adr/0044-the-memory-limits-of-everything-on-the-host-fit-its-memory.md) says, and a test holds these numbers.
 
 ### The host's own jobs
 
@@ -126,7 +127,7 @@ The domain's registration is not in the code.
 
 | Piece                              | What it does                                                                                                      |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| The repos                          | `toolkit`, `platform`, `notifications`, `cv` and `gpool`, all public                                              |
+| The repos                          | `toolkit`, `platform`, `notifications`, `cv`, `gpool` and `kini`, all public                                      |
 | The ruleset on `main`, and merging | Nothing reaches `main` but a squashed pull request whose `check` passed                                           |
 | The environments                   | `production` in each deploy target's repo, `release` for npm, and `infrastructure` here, where the owner approves |
 | The pipeline                       | toolkit's workflows, which each repo calls: the check, the images, the deploy and the release                     |
