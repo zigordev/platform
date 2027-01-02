@@ -510,6 +510,16 @@ services:
         allow gpool-api Read topic notifications.outcomes.gpool-api
         allow gpool-api Write topic notifications.outcomes.gpool-api.dead-letter
         allow gpool-api Read group gpool-api. prefixed
+        topic notifications.requests.kini-api 1
+        topic notifications.requests.kini-api.dead-letter 1
+        topic notifications.outcomes.kini-api 1
+        topic notifications.outcomes.kini-api.dead-letter 1
+        allow notifications-api Write topic notifications.requests.kini-api.dead-letter
+        user kini-api
+        allow kini-api Write topic notifications.requests.kini-api
+        allow kini-api Read topic notifications.outcomes.kini-api
+        allow kini-api Write topic notifications.outcomes.kini-api.dead-letter
+        allow kini-api Read group kini-api. prefixed
     tmpfs:
       - /tmp
       - /opt/kafka/logs:uid=1000,gid=1000

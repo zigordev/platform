@@ -548,7 +548,7 @@ Before the change merges, three things are there. The example is a product named
 
 1. **Its repo.** The owner has said yes to it, and the owner's login has created it, because no app may create a repo in a personal account. `gh api repos/zigordev/my-shop --jq .id` prints its number.
 2. **Its Kafka password,** in Parameter Store as `/my-shop/KAFKA_PASSWORD`. The owner stores it with the commands on the product's own page `docs/cloud-first-deploy.md`. Without it, the deploy of the shared services that follows is refused with `missing-secrets`.
-3. **Room on the host.** The memory limits of everything on it fit its memory, as [record 0044](adr/0044-the-memory-limits-of-everything-on-the-host-fit-its-memory.md) says, and [the catalog](catalog.md#the-products) says how much is free. When the product does not fit, `pnpm check` fails here, and the owner chooses between smaller limits and the next size of the host.
+3. **Room on the host.** The memory limits of everything on it fit its memory, as [record 0044](adr/0044-the-memory-limits-of-everything-on-the-host-fit-its-memory.md) says, and [the catalog](catalog.md#the-products) says how much is free. When the product does not fit, `pnpm check` fails here, and the owner chooses between smaller limits and the next size of the host. A product that is not about to go live has a third way, which the owner chose for Kini on 2027-01-01: it joins without a place on the host. Its repo then says `deploys = false`, and its entry leaves out `"memory"` and `"deploy"`. These three come before its first deploy, in a change of their own that the owner approves too.
 
 The change holds all of this:
 
